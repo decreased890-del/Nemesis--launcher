@@ -2,6 +2,7 @@ package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.overlay.ExtraOptionsActivity;
+
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
@@ -61,6 +62,8 @@ import java.security.KeyStore;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import java.lang.ref.WeakReference;
+
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
@@ -76,6 +79,16 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class StarlingActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
+    /** The running game, for the menu screen that sits above it: its window is what a
+     * screenshot reads, since the menu's own window holds only the panel. */
+    private static WeakReference<StarlingActivity> LIVE = new WeakReference<>(null);
+
+    /** The game that is running, if it is: the Rust edition's menu asks it for its window. */
+    @androidx.annotation.Nullable
+    public static StarlingActivity liveInstance() {
+        return LIVE.get();
+    }
+
     private static final int PICK_FILE = 1;
     /** Sunrise Android's folder picked: its worlds and packs come over (SunriseImport). */
     private static final int PICK_SUNRISE = 2;
@@ -244,6 +257,7 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        LIVE = new WeakReference<>(this);
         StartupRecovery.begin(this);
         git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyRust(this);
         boolean loaded = loadGame();

@@ -113,6 +113,13 @@ public final class RustOverlayHost implements InGameOverlayHost {
         return false;
     }
 
+    /** The game's window, which the menu screen leaves visible behind it: a screenshot reads it. */
+    @Nullable @Override public android.view.Window captureWindow() {
+        io.github.juanluci.starling.StarlingActivity game =
+                io.github.juanluci.starling.StarlingActivity.liveInstance();
+        return game == null ? null : game.getWindow();
+    }
+
     /** The Rust edition's pages, wherever the panel is shown. */
     @Override public boolean useRustLayout() {
         return true;

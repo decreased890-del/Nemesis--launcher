@@ -16,6 +16,7 @@ import android.graphics.PixelFormat;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -1045,6 +1046,20 @@ public final class InGameOverlay {
 
     private void takeScreenshot() {
         Activity activity = host.activity();
+        Window gameWindow = host.captureWindow();
+        if (gameWindow != null) {
+            // The Rust edition's menu is a screen of its own: the game's window is behind it and
+            // holds the frame to save. This menu's window holds only the panel.
+            ScreenshotSaver.captureWindowAndSave(activity, gameWindow, new ScreenshotSaver.Callback() {
+                @Override public void onSaved(String displayPath) {
+                    toast(activity.getString(R.string.overlay_screenshot_saved));
+                }
+                @Override public void onError(String message) {
+                    toast(activity.getString(R.string.overlay_screenshot_failed));
+                }
+            });
+            return;
+        }
         ScreenshotSaver.captureAndSave(activity, host.captureSurfaceView(), new ScreenshotSaver.Callback() {
             @Override public void onSaved(String displayPath) {
                 toast(activity.getString(R.string.overlay_screenshot_saved));
