@@ -237,6 +237,8 @@ public class StarlingActivity extends NativeActivity {
                 try {
                     // Said before the screen opens: the pause it causes must not stop the game.
                     MENU_ABOVE.set(true);
+                    git.artdeell.nemesis.overlay.OverlayStatus.trace(StarlingActivity.this,
+                            "game: the menu was asked for");
                     startActivity(new Intent(StarlingActivity.this, ExtraOptionsActivity.class));
                 } catch (Throwable t) {
                     MENU_ABOVE.set(false);
@@ -383,12 +385,16 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this, "game: resumed (menu above: "
+                + MENU_ABOVE.get() + ")");
         displayPreferences.listen(true);
         displayPreferences.layout();
     }
 
     @Override
     protected void onPause() {
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this, "game: paused (menu above: "
+                + MENU_ABOVE.get() + ")");
         displayPreferences.listen(false);
         super.onPause();
         if (MENU_ABOVE.get()) {
@@ -609,6 +615,8 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this, "game: activity destroyed (finishing: "
+                + isFinishing() + ", menu above: " + MENU_ABOVE.get() + ")");
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
@@ -890,6 +898,12 @@ public class StarlingActivity extends NativeActivity {
      * player's language: the world's mods, the launcher, the files moving); null for the default.
      */
     public void restart(String message) {
+        // Who asked for this, and why: a restart the player did not choose is the hardest kind of
+        // report to act on, and the engine only ever asks by name.
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this,
+                "game: restart asked (" + message + ") from\n"
+                        + android.util.Log.getStackTraceString(new Throwable("restart")));
+        android.util.Log.w("starling", "restart asked: " + message, new Throwable("restart"));
         Intent again = new Intent(this, LauncherActivity.class);
         again.putExtra(LauncherActivity.AFTER, android.os.Process.myPid());
         if (message != null && !message.isEmpty()) {

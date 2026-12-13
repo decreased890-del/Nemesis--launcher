@@ -34,6 +34,7 @@ public class ExtraOptionsActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         io.github.juanluci.starling.StarlingActivity.menuAbove(true);
+        OverlayStatus.trace(this, "menu: opened");
         overlay = new InGameOverlay(new RustOverlayHost(this));
         overlay.attach();
         overlay.setCloseListener(this::finish);
@@ -61,6 +62,7 @@ public class ExtraOptionsActivity extends Activity {
     protected void onStop() {
         // Home or recents while the menu is up: this screen is going away without the game's
         // activity being resumed, so the game must be told to pause for real.
+        OverlayStatus.trace(this, "menu: stopped (finishing: " + isFinishing() + ")");
         if (!isFinishing()) {
             io.github.juanluci.starling.StarlingActivity.menuAbove(false);
             io.github.juanluci.starling.StarlingActivity game =
@@ -72,6 +74,7 @@ public class ExtraOptionsActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        OverlayStatus.trace(this, "menu: destroyed (finishing: " + isFinishing() + ")");
         io.github.juanluci.starling.StarlingActivity.menuAbove(false);
         if (overlay != null) {
             try {

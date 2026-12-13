@@ -60,7 +60,7 @@ public final class RustOverlayHost implements InGameOverlayHost {
     }
 
     @NonNull @Override public File recordingDirectory() {
-        File dir = new File(gameDirectory(), "recording");
+        File dir = new File(gameDirectory(), "recordings/rust");
         if (!dir.isDirectory()) {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();

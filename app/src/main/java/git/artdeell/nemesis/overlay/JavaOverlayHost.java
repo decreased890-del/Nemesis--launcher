@@ -62,7 +62,7 @@ public final class JavaOverlayHost implements InGameOverlayHost {
         Instance instance = Instances.loadSelectedInstance();
         File gameDir = instance != null ? instance.getGameDirectory()
                 : new File(git.artdeell.nemesis.Tools.DIR_GAME_NEW);
-        File dir = new File(gameDir, "recording");
+        File dir = new File(gameDir, "recordings/java");
         if (!dir.isDirectory()) {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();

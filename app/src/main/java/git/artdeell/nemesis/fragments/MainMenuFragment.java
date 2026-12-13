@@ -407,6 +407,12 @@ public class MainMenuFragment extends Fragment {
         }
         report.append("\n\n");
 
+        // What the game and its menu did, in order: the one record that can say why a game that
+        // was only asked for its menu started again.
+        String trace = git.artdeell.nemesis.overlay.OverlayStatus.traceText(requireContext());
+        report.append("Game and menu trace:\n");
+        report.append(trace != null ? trace : "no game session recorded yet");
+
         new android.app.AlertDialog.Builder(requireContext())
                 .setTitle("Nemesis diagnostics")
                 .setMessage(report.toString().trim())

@@ -43,4 +43,50 @@ public final class OverlayStatus {
             return null;
         }
     }
+
+    /** The trace's file: the menu's and the game's lifecycle, newest line last. */
+    public static final String TRACE = "overlay-trace.txt";
+    /** Enough for a session or two; the file is read whole into a dialog. */
+    private static final int TRACE_LINES = 200;
+
+    /**
+     * One line of what the game and its menu did, in order: which screen opened, which paused,
+     * which resumed, and — the reason this exists — who asked the game to start again. A restart
+     * is only ever asked for by name, so the name and the caller are what a report needs.
+     */
+    public static void trace(android.content.Context context, String line) {
+        try {
+            File file = new File(context.getFilesDir(), TRACE);
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            if (file.isFile()) {
+                String text = org.apache.commons.io.FileUtils
+                        .readFileToString(file, StandardCharsets.UTF_8);
+                for (String kept : text.split("\n")) {
+                    if (!kept.trim().isEmpty()) lines.add(kept);
+                }
+            }
+            lines.add(new java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US)
+                    .format(new java.util.Date()) + " " + line);
+            while (lines.size() > TRACE_LINES) lines.remove(0);
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                for (String kept : lines) {
+                    out.write((kept + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        } catch (Throwable ignored) {
+            // A diagnostic that cannot be written must not break the game.
+        }
+    }
+
+    /** The whole trace, or null when nothing was recorded. */
+    public static String traceText(android.content.Context context) {
+        try {
+            File file = new File(context.getFilesDir(), TRACE);
+            if (!file.isFile()) return null;
+            return org.apache.commons.io.FileUtils
+                    .readFileToString(file, StandardCharsets.UTF_8).trim();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 }

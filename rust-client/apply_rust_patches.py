@@ -762,6 +762,96 @@ def patch_direct_game_mode(root: Path) -> None:
     )
 
 
+def patch_touch_profile_live(root: Path) -> None:
+    """Nemesis: the touch profile is read again while the game runs.
+
+    "Show controls on all screens" (the launcher's in-game menu) edits the flags in the touch
+    profile where it lies, which is the only way to change them without rewriting a player's
+    Rust-native layout. The engine read that file once, at the start, so the switch only took
+    effect on the next launch — and the GoyControl pass that draws the custom buttons was held
+    back on the title screen, so the buttons could not appear on the screens the switch names.
+
+    Two changes: the profile's modification time is kept, and the controls take the file's
+    settings again when it changes; and the custom-button pass draws over the title screen as
+    well whenever the profile says the buttons are always visible — each button's own
+    visible-in-menu flag, which that same switch sets, still decides whether it shows.
+    """
+    mc = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
+
+    # 1. When the profile was last read, so a change can be told from the start's read.
+    replace_exact(
+        mc,
+        "    /// The options changed the touch settings since they were last written "
+        "(`mobile_options_apply`).\n"
+        "    touch_unsaved: bool,\n"
+        "}\n",
+        "    /// The options changed the touch settings since they were last written "
+        "(`mobile_options_apply`).\n"
+        "    touch_unsaved: bool,\n"
+        "    /// Nemesis: when the touch profile on disk was last read, so a change to it is "
+        "noticed.\n"
+        "    profile_modified: Option<std::time::SystemTime>,\n"
+        "}\n",
+    )
+    # The start's read: the file as it is now, not one change behind.
+    replace_exact(
+        mc,
+        "        self.client.mobile.controls.settings = self.client.settings.touch.clone();\n"
+        "        self.client.settings.touch.virtual_mouse_hidden = true;\n",
+        "        self.client.mobile.controls.settings = self.client.settings.touch.clone();\n"
+        "        self.client.mobile.profile_modified = std::fs::metadata(\"nemesis-touch.json\")\n"
+        "            .and_then(|meta| meta.modified())\n"
+        "            .ok();\n"
+        "        self.client.settings.touch.virtual_mouse_hidden = true;\n",
+    )
+
+    # 2. Each frame: the file changed, so the controls take its settings again.
+    replace_exact(
+        mc,
+        "        let tc = &mut self.client.mobile.controls;\n"
+        "        tc.auxiliary_only = self.client.settings.keypad.enabled;\n",
+        "        // Nemesis: the launcher's menu can change the touch profile while the game runs\n"
+        "        // (\"Show controls on all screens\", the layout editor). It is read again when\n"
+        "        // the file changes, so the controls follow it without a restart.\n"
+        "        if self.client.mobile.controls.editor.is_none() {\n"
+        "            let modified = std::fs::metadata(\"nemesis-touch.json\")\n"
+        "                .and_then(|meta| meta.modified())\n"
+        "                .ok();\n"
+        "            if modified.is_some() && modified != self.client.mobile.profile_modified {\n"
+        "                self.client.mobile.profile_modified = modified;\n"
+        "                let fresh = sunrise_client::android_controls::Settings::load();\n"
+        "                self.client.mobile.controls.settings = fresh.clone();\n"
+        "                self.client.settings.touch = fresh;\n"
+        "                self.client\n"
+        "                    .mobile\n"
+        "                    .ui\n"
+        "                    .refresh_presets_cache(\n"
+        "                        self.client.mobile.controls.settings.control_style,\n"
+        "                    );\n"
+        "            }\n"
+        "        }\n"
+        "        let tc = &mut self.client.mobile.controls;\n"
+        "        tc.auxiliary_only = self.client.settings.keypad.enabled;\n",
+    )
+
+    # 3. The custom buttons draw over the title screen too when the profile asks for it.
+    replace_exact(
+        mc,
+        "            if self.client.title.0.is_none() {\n"
+        "                ui::draw_goy_hud(\n",
+        "            // Nemesis: \"Show controls on all screens\" marks every custom button always\n"
+        "            // visible, so they draw over the title screen and every other screen as well;\n"
+        "            // each button's own visible-in-menu flag, which that switch sets, decides.\n"
+        "            let all_screens = tc\n"
+        "                .settings\n"
+        "                .custom_buttons\n"
+        "                .iter()\n"
+        "                .any(|custom| custom.always_visible);\n"
+        "            if self.client.title.0.is_none() || all_screens {\n"
+        "                ui::draw_goy_hud(\n",
+    )
+
+
 def patch_headless_preparer(root: Path) -> None:
     # 0. Prevent multi-JVM OOM/LMKD stalls on 64-bit Android (VanillaBlockLandingOracle & co):
     #    cap exporter JVM heaps on ALL Android targets and run lanes sequentially (jobs=1).
@@ -3235,6 +3325,7 @@ def main() -> None:
     patch_updates(root)
     patch_touch_controls(root)
     patch_direct_game_mode(root)
+    patch_touch_profile_live(root)
     patch_headless_preparer(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)

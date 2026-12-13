@@ -46,6 +46,7 @@ public interface InGameOverlayHost {
     @Nullable String applyAllScreens(boolean enabled);
 
     /** Directory recordings are written into ({@code recording/} inside the game directory). */
+    /** Where recordings go: one {@code recordings} folder, split by edition. */
     @NonNull File recordingDirectory();
 
     /** The recorder component for this edition's process ({@code :game} / {@code :rustgame}). */
