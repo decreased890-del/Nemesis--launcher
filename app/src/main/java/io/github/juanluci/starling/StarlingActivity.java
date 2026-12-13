@@ -1,8 +1,7 @@
 package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
-import git.artdeell.nemesis.overlay.InGameOverlay;
-import git.artdeell.nemesis.overlay.RustOverlayHost;
+import git.artdeell.nemesis.overlay.ExtraOptionsActivity;
 
 import android.Manifest;
 import android.app.AlertDialog;
@@ -28,6 +27,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.CombinedVibration;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -64,6 +65,7 @@ import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.crypto.spec.GCMParameterSpec;
 
@@ -80,8 +82,6 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class StarlingActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
-    /** The launcher's menu, drawn in a window of its own above the game. */
-    private InGameOverlay overlay;
     /** The running game, for the menu screen that sits above it: its window is what a
      * screenshot reads, since the menu's own window holds only the panel. */
     private static WeakReference<StarlingActivity> LIVE = new WeakReference<>(null);
@@ -226,23 +226,46 @@ public class StarlingActivity extends NativeActivity {
     /**
      * The EXTRA OPTIONS button on the game's own title and menu screens asks for the launcher's
      * menu. The game draws the button itself — a NativeActivity owns its window's surface, so a
-     * view drawn over it would never appear — and the menu is a window of its own, above the
-     * game's. A window is the one thing Android always draws here, and because the game is not
-     * paused while the menu is up, it keeps drawing behind it, exactly as it does under the Java
-     * edition's overlay.
+     * view drawn over it would never appear — and the menu is a screen of its own, the one kind of
+     * window Android composites over the game. The game keeps drawing behind it: see the pause
+     * this activity answers while the menu is up.
      */
     public void openExtraOptions() {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    if (overlay == null) {
-                        overlay = new InGameOverlay(new RustOverlayHost(StarlingActivity.this));
-                        overlay.attach();
-                    }
-                    overlay.showPanelOnly();
+                    // Said before the screen opens: the pause it causes must not stop the game.
+                    MENU_ABOVE.set(true);
+                    startActivity(new Intent(StarlingActivity.this, ExtraOptionsActivity.class));
                 } catch (Throwable t) {
+                    MENU_ABOVE.set(false);
                     android.util.Log.w("starling", "Could not open the extra options menu", t);
+                }
+            }
+        });
+    }
+
+    /** The launcher's menu is above the game: it keeps drawing behind it while the menu is up. */
+    private static final AtomicBoolean MENU_ABOVE = new AtomicBoolean(false);
+
+    /** Whether the launcher's menu is above the game; the game then keeps drawing behind it. */
+    public static void menuAbove(boolean above) {
+        MENU_ABOVE.set(above);
+    }
+
+    /**
+     * The launcher's menu is going away without this activity being resumed — home or recents
+     * while it was up — so the game is paused for real: it was drawing behind the menu, and its
+     * window is about to go.
+     */
+    public void pauseGame() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    onPause();
+                } catch (Throwable t) {
+                    android.util.Log.w("starling", "Could not pause the game", t);
                 }
             }
         });
@@ -368,6 +391,18 @@ public class StarlingActivity extends NativeActivity {
     protected void onPause() {
         displayPreferences.listen(false);
         super.onPause();
+        if (MENU_ABOVE.get()) {
+            // The launcher's menu is a translucent screen above the game. Opening it pauses this
+            // activity, and the engine stops drawing the moment it is paused, so the game would
+            // freeze behind the menu. Its window and its surface are still on screen, so the game
+            // is told it is resumed again and keeps drawing; when the menu closes, the real
+            // resume follows and changes nothing it does not already do.
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (MENU_ABOVE.get()) onResume();
+                }
+            }, 80L);
+        }
     }
 
     @Override
@@ -559,9 +594,6 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (overlay != null && overlay.onActivityResult(requestCode, resultCode, data)) {
-            return;
-        }
         if (requestCode == PICK_FILE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             // The game shows the copy arriving in its inbox, then the import.
@@ -577,14 +609,6 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
-        if (overlay != null) {
-            try {
-                overlay.detach();
-            } catch (Throwable ignored) {
-                // The window is going away with the process anyway.
-            }
-            overlay = null;
-        }
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();

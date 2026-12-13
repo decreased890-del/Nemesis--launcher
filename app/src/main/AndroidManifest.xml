@@ -215,6 +215,14 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
+            android:name="git.artdeell.nemesis.overlay.ExtraOptionsActivity"
+            android:exported="false"
+            android:process=":rustgame"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/ExtraOptions"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|density|screenSize|smallestScreenSize|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender" />
+
+        <activity
             android:name="io.github.juanluci.starling.DiagnosticsActivity"
             android:exported="false"
             android:process=":diagnostics"

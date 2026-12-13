@@ -120,11 +120,6 @@ public final class RustOverlayHost implements InGameOverlayHost {
         return game == null ? null : game.getWindow();
     }
 
-    /** The menu is a window of its own above the game: the game keeps drawing behind it. */
-    @Override public boolean useDialogWindow() {
-        return true;
-    }
-
     /** The Rust edition's pages, wherever the panel is shown. */
     @Override public boolean useRustLayout() {
         return true;
