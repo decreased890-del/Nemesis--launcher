@@ -30,11 +30,14 @@
     <string name="diagnostics_api_vulkan">Vulkan</string>
     <string name="diagnostics_api_opengl">OpenGL ES</string>
     <string name="diagnostics_api_set">Rust starts with %1$s next time. If it still fails, try another one.</string>
-    <!-- The Rust edition's extra menu: a screen of its own, with the game still showing behind it. -->
-    <style name="ExtraOptions" parent="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
+    <!-- The Rust edition's extra menu: a screen of its own, with the game still showing behind it.
+         It keeps the launcher's theme, because the panel's views ask it for attributes of its own
+         (the close button's borderless ripple, for one); only the window is made translucent. -->
+    <style name="ExtraOptions" parent="@style/Nemesis.AppTheme">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>
