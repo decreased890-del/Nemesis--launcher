@@ -1,6 +1,7 @@
 package git.artdeell.nemesis.overlay;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -17,6 +18,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -108,6 +111,9 @@ public final class InGameOverlay {
     /** True when this overlay is a screen of its own: no floating button, the panel is the menu. */
     private boolean menuOnly;
 
+    /** The menu's window, when the menu is a window of its own above the game. */
+    private Dialog menuDialog;
+
     /**
      * True while the overlay is a window of its own, sized to what it shows. Such a window is
      * touchable only where it is: the rest of the screen belongs to the game, so the overlay is
@@ -182,6 +188,35 @@ public final class InGameOverlay {
                     giveUpFloating(activity, t);
                 }
             }
+        } else if (host.useDialogWindow()) {
+            // The Rust edition: the menu is a window of its own, above the game's. The game is a
+            // NativeActivity — it takes its window's surface, so nothing in its view hierarchy is
+            // drawn — and a window of its own is the one thing Android composites here. The game
+            // is not paused while the menu is up, so it keeps drawing behind it, and its
+            // fullscreen state is untouched: the menu's window takes the whole display too.
+            menuDialog = new Dialog(activity, R.style.ExtraOptions);
+            menuDialog.setContentView(root);
+            menuDialog.setCanceledOnTouchOutside(false);
+            menuDialog.setOnCancelListener(dialog -> closePanel());
+            Window menuWindow = menuDialog.getWindow();
+            if (menuWindow != null) {
+                menuWindow.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT);
+                hideSystemBars(menuWindow);
+            }
+            menuDialog.show();
+            if (menuWindow != null) {
+                menuWindow.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT);
+                hideSystemBars(menuWindow);
+                // Android shows the bars again when a window takes focus; the menu's window takes
+                // the whole display, so they go straight back out.
+                menuWindow.getDecorView().getViewTreeObserver()
+                        .addOnWindowFocusChangeListener(hasFocus -> {
+                            if (hasFocus) hideSystemBars(menuWindow);
+                        });
+            }
+            recordAttach("a window of its own above the game");
         } else {
             // The Java edition: a normal Activity window, whose view hierarchy is drawn by the
             // framework, so the overlay belongs in the decor and is ordered above the game view.
@@ -238,6 +273,14 @@ public final class InGameOverlay {
         mainHandler.removeCallbacks(recordingPoller);
         RecordingService.listener = null;
         Platform.removeGrabListener(grabListener);
+        if (menuDialog != null) {
+            try {
+                menuDialog.dismiss();
+            } catch (Throwable ignored) {
+                // The window already went away with the activity.
+            }
+            menuDialog = null;
+        }
         if (floatingWindow) {
             try {
                 if (windowManager != null && root != null) windowManager.removeView(root);
@@ -830,6 +873,8 @@ public final class InGameOverlay {
     private void closePanel() {
         panel.setVisibility(View.GONE);
         isOpen = false;
+        // The menu's window stays, hidden: the button on the game's own menu can bring it back.
+        if (menuDialog != null) menuDialog.hide();
         if (closeListener != null) closeListener.run();
     }
 
@@ -837,11 +882,46 @@ public final class InGameOverlay {
     public void showPanelOnly() {
         menuOnly = true;
         if (fab != null) fab.setVisibility(View.GONE);
+        if (menuDialog != null) {
+            menuDialog.show();
+            hideSystemBars(menuDialog.getWindow());
+        }
         openPanel();
     }
 
     public void setCloseListener(@Nullable Runnable listener) {
         closeListener = listener;
+    }
+
+    /**
+     * The menu's window takes the whole display, as the game's does: no status or navigation bar
+     * stepping in front of it, and no letterboxing around the camera cutout.
+     */
+    private static void hideSystemBars(@Nullable Window window) {
+        if (window == null) return;
+        View decor = window.getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.systemBars());
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attributes = window.getAttributes();
+            attributes.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attributes);
+        }
     }
 
     // ---------------------------------------------------------------- preferences

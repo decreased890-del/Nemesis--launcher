@@ -1,7 +1,8 @@
 package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
-import git.artdeell.nemesis.overlay.ExtraOptionsActivity;
+import git.artdeell.nemesis.overlay.InGameOverlay;
+import git.artdeell.nemesis.overlay.RustOverlayHost;
 
 import android.Manifest;
 import android.app.AlertDialog;
@@ -79,6 +80,8 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class StarlingActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
+    /** The launcher's menu, drawn in a window of its own above the game. */
+    private InGameOverlay overlay;
     /** The running game, for the menu screen that sits above it: its window is what a
      * screenshot reads, since the menu's own window holds only the panel. */
     private static WeakReference<StarlingActivity> LIVE = new WeakReference<>(null);
@@ -223,15 +226,21 @@ public class StarlingActivity extends NativeActivity {
     /**
      * The EXTRA OPTIONS button on the game's own title and menu screens asks for the launcher's
      * menu. The game draws the button itself — a NativeActivity owns its window's surface, so a
-     * view drawn over it would never appear — and this opens the menu as an activity of its own,
-     * which Android always draws.
+     * view drawn over it would never appear — and the menu is a window of its own, above the
+     * game's. A window is the one thing Android always draws here, and because the game is not
+     * paused while the menu is up, it keeps drawing behind it, exactly as it does under the Java
+     * edition's overlay.
      */
     public void openExtraOptions() {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    startActivity(new Intent(StarlingActivity.this, ExtraOptionsActivity.class));
+                    if (overlay == null) {
+                        overlay = new InGameOverlay(new RustOverlayHost(StarlingActivity.this));
+                        overlay.attach();
+                    }
+                    overlay.showPanelOnly();
                 } catch (Throwable t) {
                     android.util.Log.w("starling", "Could not open the extra options menu", t);
                 }
@@ -550,6 +559,9 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (overlay != null && overlay.onActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
         if (requestCode == PICK_FILE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             // The game shows the copy arriving in its inbox, then the import.
@@ -565,6 +577,14 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        if (overlay != null) {
+            try {
+                overlay.detach();
+            } catch (Throwable ignored) {
+                // The window is going away with the process anyway.
+            }
+            overlay = null;
+        }
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();

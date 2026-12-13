@@ -20,6 +20,17 @@ import java.io.File;
 public interface InGameOverlayHost {
     @NonNull Activity activity();
 
+    /**
+     * Whether the menu is a window of its own, above the game's. The Rust edition's game is a
+     * NativeActivity: it takes its window's surface, so nothing added to its view hierarchy is
+     * ever drawn, and an activity of its own would pause the game behind it. A window above the
+     * game's is drawn, and the game keeps drawing underneath. The Java edition's menu shares the
+     * game's own window, so it has no window of its own.
+     */
+    default boolean useDialogWindow() {
+        return false;
+    }
+
     /** The view that renders the game (SurfaceView/TextureView), used for screenshots. */
     @Nullable View captureSurfaceView();
 
