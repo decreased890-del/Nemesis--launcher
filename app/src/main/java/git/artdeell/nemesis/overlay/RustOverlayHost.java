@@ -99,7 +99,13 @@ public final class RustOverlayHost implements InGameOverlayHost {
     }
 
     @NonNull @Override public Intent editControlsIntent() {
-        return new Intent(activity, CustomControlsActivity.class);
+        Intent intent = new Intent(activity, CustomControlsActivity.class);
+        // The editor is a screen of its own, in the launcher's process. Full-screen and opaque it
+        // would stop the game's activity behind it — its surface goes with it, and coming back the
+        // game is gone. Asked to keep the game behind it, the editor is translucent instead: the
+        // game is only paused, keeps its surface, and keeps drawing, as it does under the menu.
+        intent.putExtra(CustomControlsActivity.KEEP_GAME_BEHIND, true);
+        return intent;
     }
 
     /**

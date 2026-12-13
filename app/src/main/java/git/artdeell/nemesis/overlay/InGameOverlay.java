@@ -204,6 +204,12 @@ public final class InGameOverlay {
         }
 
         bindViews();
+        if (host.useRustLayout()) {
+            // The Rust edition's menu has no overlay to configure — the panel is the menu, and
+            // its own pages are the ones that apply — so the Overlay tab is not offered.
+            if (tabOverlay != null) tabOverlay.setVisibility(View.GONE);
+            selectTab(true);
+        }
         loadPrefs();
         wire();
         applyOpacity(opacityPercent());
