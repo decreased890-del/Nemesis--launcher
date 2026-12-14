@@ -1513,7 +1513,7 @@ def patch_prepare_watchdog(root: Path) -> None:
         '                                pct.clamp(78, 97),\n'
         '                                &format!(\n'
         '                                    "Preparing Rust resources: {short}{}",\n'
-        '                                    stage_waited(line)\n'
+        '                                    stage_waited(&line)\n'
         '                                ),\n'
         '                            );\n',
     )
