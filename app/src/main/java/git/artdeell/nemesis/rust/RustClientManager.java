@@ -163,6 +163,19 @@ public final class RustClientManager {
         }
         try {
             JavaControlsConverter.syncIfEnabled(context);
+            // A profile written before "Show controls on all screens" forced every control still
+            // carries the old flags: the switch is applied again at each start, so the title
+            // screen and the other menus get the controls without the player toggling it twice.
+            try {
+                if (git.artdeell.nemesis.prefs.LauncherPreferences.DEFAULT_PREF != null
+                        && git.artdeell.nemesis.prefs.LauncherPreferences.DEFAULT_PREF
+                                .getBoolean("overlayAllScreens", false)) {
+                    git.artdeell.nemesis.overlay.RustAllScreens.apply(
+                            context.getApplicationContext(), true);
+                }
+            } catch (Throwable ignored) {
+                // The layout file stays as it is; the menu's switch can still write it.
+            }
             if (git.artdeell.nemesis.booster.GameBoosterEngine.isAutoSyncAccounts(context)) {
                 RustAccountSync.syncNow(context);
             }

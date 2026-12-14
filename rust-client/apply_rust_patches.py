@@ -834,21 +834,28 @@ def patch_touch_profile_live(root: Path) -> None:
         "        tc.auxiliary_only = self.client.settings.keypad.enabled;\n",
     )
 
-    # 3. The custom buttons draw over the title screen too when the profile asks for it.
+    # 3. The custom buttons draw over the title screen too: the pass was held back there, so
+    #    "Show controls on all screens" could not reach the one screen it names first. Each
+    #    button's own visible-in-menu flag decides whether it shows, so nothing appears for a
+    #    player who left that switch alone.
     replace_exact(
         mc,
         "            if self.client.title.0.is_none() {\n"
-        "                ui::draw_goy_hud(\n",
-        "            // Nemesis: \"Show controls on all screens\" marks every custom button always\n"
-        "            // visible, so they draw over the title screen and every other screen as well;\n"
-        "            // each button's own visible-in-menu flag, which that switch sets, decides.\n"
-        "            let all_screens = tc\n"
-        "                .settings\n"
-        "                .custom_buttons\n"
-        "                .iter()\n"
-        "                .any(|custom| custom.always_visible);\n"
-        "            if self.client.title.0.is_none() || all_screens {\n"
-        "                ui::draw_goy_hud(\n",
+        "                ui::draw_goy_hud(\n"
+        "                    tc,\n"
+        "                    b,\n"
+        "                    &self.client.gui.atlas,\n"
+        "                    self.pad_in_menu(),\n"
+        "                    self.client.mobile.ui.virtual_mouse,\n"
+        "                );\n"
+        "            }\n",
+        "            ui::draw_goy_hud(\n"
+        "                tc,\n"
+        "                b,\n"
+        "                &self.client.gui.atlas,\n"
+        "                self.pad_in_menu(),\n"
+        "                self.client.mobile.ui.virtual_mouse,\n"
+        "            );\n",
     )
 
 

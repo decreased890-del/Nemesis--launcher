@@ -52,7 +52,7 @@ public final class RustOverlayHost implements InGameOverlayHost {
     @Nullable @Override public String applyAllScreens(boolean enabled) {
         // In-place flag edit on nemesis-touch.json: never clobbers a Rust-native profile,
         // applies on next game launch (the engine does not hot-reload it).
-        return RustAllScreens.apply(activity, activity.getApplicationContext(), enabled);
+        return RustAllScreens.apply(activity.getApplicationContext(), enabled);
     }
 
     @NonNull @Override public Class<? extends RecordingService> recordingService() {

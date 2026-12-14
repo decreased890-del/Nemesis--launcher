@@ -19,6 +19,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.app.AlertDialog;
 import android.widget.SeekBar;
@@ -921,12 +922,36 @@ public final class InGameOverlay {
     }
 
     private void refreshCaptureMode() {
-        View withDot = root.findViewById(R.id.overlay_capture_with_dot);
-        View withoutDot = root.findViewById(R.id.overlay_capture_without_dot);
-        withDot.setAlpha(captureWith ? 1.0f : 0.25f);
-        withoutDot.setAlpha(!captureWith ? 1.0f : 0.25f);
-        root.findViewById(R.id.overlay_capture_with).setSelected(captureWith);
-        root.findViewById(R.id.overlay_capture_without).setSelected(!captureWith);
+        boolean with = captureWith;
+        root.findViewById(R.id.overlay_capture_with).setSelected(with);
+        root.findViewById(R.id.overlay_capture_without).setSelected(!with);
+        // One mark for both answers: the chosen row carries the filled dot, the other the hollow
+        // ring, and the change is animated. Both rows used to keep their own mark and only fade,
+        // so choosing "without controls" left a white dot on "with" and changed nothing a glance
+        // could see.
+        markChoice((ImageView) root.findViewById(R.id.overlay_capture_with_dot), with);
+        markChoice((ImageView) root.findViewById(R.id.overlay_capture_without_dot), !with);
+    }
+
+    /** The chosen answer's mark settles in, the other's empties out; 180 ms, the panel's own pace. */
+    private static void markChoice(ImageView dot, boolean chosen) {
+        int mark = chosen ? R.drawable.ic_overlay_dot : R.drawable.ic_overlay_dot_off;
+        boolean changed = !(dot.getTag() instanceof Integer) || (Integer) dot.getTag() != mark;
+        if (changed) {
+            dot.setTag(mark);
+            dot.setImageResource(mark);
+        }
+        dot.animate().cancel();
+        if (chosen) {
+            if (changed) {
+                dot.setAlpha(0.2f);
+                dot.setScaleX(0.7f);
+                dot.setScaleY(0.7f);
+            }
+            dot.animate().alpha(1.0f).scaleX(1.0f).scaleY(1.0f).setDuration(180L).start();
+        } else {
+            dot.animate().alpha(0.45f).scaleX(0.85f).scaleY(0.85f).setDuration(180L).start();
+        }
     }
 
     private void refreshQuickSettings() {

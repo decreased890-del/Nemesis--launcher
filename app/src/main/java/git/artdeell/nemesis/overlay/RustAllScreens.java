@@ -1,7 +1,5 @@
 package git.artdeell.nemesis.overlay;
 
-import android.app.Activity;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -31,7 +29,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>Applies on the next game launch; the engine does not reload its touch profile mid-run.
  */
-final class RustAllScreens {
+public final class RustAllScreens {
     private static final String TOUCH = "nemesis-touch.json";
     private static final String SIDECAR = "nemesis-touch.overlay-forced.json";
 
@@ -44,7 +42,7 @@ final class RustAllScreens {
      * One sidecar per directory keeps restore honest per file.
      */
     @Nullable
-    static String apply(@NonNull Activity activity, @NonNull android.content.Context context, boolean enable) {
+    public static String apply(@NonNull android.content.Context context, boolean enable) {
         RustConfigStore store = new RustConfigStore(context.getApplicationContext());
         List<File> dirs = store.activeGameDirs();
         boolean failed = false;
@@ -65,11 +63,11 @@ final class RustAllScreens {
             }
         }
         if (failed) {
-            return activity.getString(git.artdeell.nemesis.R.string.overlay_all_screens_failed);
+            return context.getString(git.artdeell.nemesis.R.string.overlay_all_screens_failed);
         }
         // Nothing was written yet: the sync path (JavaControlsConverter) honors the same pref,
         // so the first generated profile will carry the flags.
-        return activity.getString(git.artdeell.nemesis.R.string.overlay_all_screens_rust_hint);
+        return context.getString(git.artdeell.nemesis.R.string.overlay_all_screens_rust_hint);
     }
 
     // ------------------------------------------------------------------ force
@@ -105,24 +103,28 @@ final class RustAllScreens {
             }
         }
 
-        // Joystick placements live in the top-level "layouts" grid (3 rows x 14 slots); slot 0 of
-        // each row is the real joystick, the rest are zero-opacity placeholders to leave alone.
+        // Every built-in control lives in the top-level "layouts" grid (one row per movement
+        // mode, one slot per control). All of them are forced: the joystick alone left the rest
+        // of the controls — jump, use, inventory, the menu buttons — off the screens the switch
+        // names, which is what "no controls on the title screen" reported.
         JSONArray topLayouts = root.optJSONArray("layouts");
         JSONArray priorJoystick = new JSONArray();
         if (topLayouts != null) {
             for (int row = 0; row < topLayouts.length(); row++) {
                 JSONArray cols = topLayouts.optJSONArray(row);
-                if (cols == null || cols.length() == 0) continue;
-                JSONObject placement = cols.optJSONObject(0);
-                if (placement == null) continue;
-                if (placement.optDouble("opacity", 0.0) <= 0.0) continue;
-                JSONObject prior = new JSONObject();
-                prior.put("row", row);
-                prior.put("visible_in_game", placement.optBoolean("visible_in_game", true));
-                prior.put("visible_in_menu", placement.optBoolean("visible_in_menu", false));
-                priorJoystick.put(prior);
-                placement.put("visible_in_game", true);
-                placement.put("visible_in_menu", true);
+                if (cols == null) continue;
+                for (int col = 0; col < cols.length(); col++) {
+                    JSONObject placement = cols.optJSONObject(col);
+                    if (placement == null) continue;
+                    JSONObject prior = new JSONObject();
+                    prior.put("row", row);
+                    prior.put("col", col);
+                    prior.put("visible_in_game", placement.optBoolean("visible_in_game", true));
+                    prior.put("visible_in_menu", placement.optBoolean("visible_in_menu", false));
+                    priorJoystick.put(prior);
+                    placement.put("visible_in_game", true);
+                    placement.put("visible_in_menu", true);
+                }
             }
         }
 
@@ -133,7 +135,7 @@ final class RustAllScreens {
         if (!sidecarFile.isFile()) {
             JSONObject sidecar = new JSONObject();
             sidecar.put("buttons", priorButtons);
-            sidecar.put("joystick", priorJoystick);
+            sidecar.put("layouts", priorJoystick);
             writeAtomic(sidecarFile, sidecar.toString(2).getBytes(StandardCharsets.UTF_8));
         }
     }
@@ -173,14 +175,16 @@ final class RustAllScreens {
         }
 
         JSONArray topLayouts = root.optJSONArray("layouts");
-        JSONArray priorJoystick = sidecar.optJSONArray("joystick");
+        // "joystick" is what an earlier build called the same list, and held slot 0 only.
+        JSONArray priorJoystick = sidecar.optJSONArray("layouts");
+        if (priorJoystick == null) priorJoystick = sidecar.optJSONArray("joystick");
         if (topLayouts != null && priorJoystick != null) {
             for (int i = 0; i < priorJoystick.length(); i++) {
                 JSONObject prior = priorJoystick.optJSONObject(i);
                 if (prior == null) continue;
                 JSONArray cols = topLayouts.optJSONArray(prior.optInt("row", -1));
-                if (cols == null || cols.length() == 0) continue;
-                JSONObject placement = cols.optJSONObject(0);
+                if (cols == null) continue;
+                JSONObject placement = cols.optJSONObject(prior.optInt("col", 0));
                 if (placement == null) continue;
                 placement.put("visible_in_game", prior.optBoolean("visible_in_game", true));
                 placement.put("visible_in_menu", prior.optBoolean("visible_in_menu", false));

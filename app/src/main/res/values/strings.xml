@@ -1326,7 +1326,7 @@
     <string name="overlay_layout_preset">Nemesis Default (bundled preset)</string>
     <string name="overlay_layout_mine">My control layouts&#8230;</string>
     <string name="overlay_choose_default_title">Choose default control</string>
-    <string name="overlay_all_screens_rust_hint">Rust Edition applies on next game launch</string>
+    <string name="overlay_all_screens_rust_hint">Applies at once, and on every screen</string>
     <string name="overlay_hud_hidden_recording">Controls hidden while recording</string>
     <string name="overlay_rust_hud_note">Rust renders controls in-game; they stay in the recording</string>
     <string name="overlay_default_layout_invalid">That layout could not be loaded</string>
