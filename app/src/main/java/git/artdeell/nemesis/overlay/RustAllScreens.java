@@ -137,6 +137,16 @@ public final class RustAllScreens {
             sidecar.put("buttons", priorButtons);
             sidecar.put("layouts", priorJoystick);
             writeAtomic(sidecarFile, sidecar.toString(2).getBytes(StandardCharsets.UTF_8));
+        } else {
+            // An earlier build wrote the joystick's flags down alone, so the rest of the controls
+            // were forced without a record of what they were. The record is completed from the
+            // file as it is now — which is still before they were forced, since this is the first
+            // start that forces them — so switching this off puts every control back.
+            JSONObject sidecar = new JSONObject(readUtf8(sidecarFile));
+            if (!sidecar.has("layouts")) {
+                sidecar.put("layouts", priorJoystick);
+                writeAtomic(sidecarFile, sidecar.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
         }
     }
 
