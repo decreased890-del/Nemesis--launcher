@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.widget.Toast;
@@ -27,7 +28,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -70,6 +73,19 @@ public final class RustClientManager {
     private static volatile boolean sPreparing;
     private static volatile int sPreparePercent;
     private static volatile String sPrepareMessage = "";
+
+    /** The preparer reports every 350 ms; this much silence means Android stopped it. */
+    private static final long PREPARE_SILENCE_MS = 120_000;
+    /** A step may be slow on a weak phone, but not this slow without moving once. */
+    private static final long PREPARE_FROZEN_MS = 25 * 60_000;
+    private static final long PREPARE_WATCH_MS = 15_000;
+    private static volatile long sPrepareBeat;
+    private static volatile String sPrepareStep = "";
+    private static volatile long sPrepareStepSince;
+    private static volatile Context sPrepareContext;
+    private static volatile String sPrepareFailure;
+    private static final Handler PREPARE_WATCHDOG = new Handler(Looper.getMainLooper());
+    private static final Runnable PREPARE_WATCH = RustClientManager::watchPrepare;
 
     private RustClientManager() {}
 
@@ -196,6 +212,134 @@ public final class RustClientManager {
         }
     }
 
+    /**
+     * Ends a preparation that stopped on its own. Android stops a background process that grew
+     * too big without a word, and a hung exporter answers nothing: without this the dialog keeps
+     * the last percentage it was given, for good.
+     */
+    private static void watchPrepare() {
+        if (!sPreparing) return;
+        long now = SystemClock.elapsedRealtime();
+        boolean silent = now - sPrepareBeat > PREPARE_SILENCE_MS
+                && !preparerAlive(sPrepareContext);
+        String step = sPrepareStep;
+        boolean frozen = !step.isEmpty() && now - sPrepareStepSince > PREPARE_FROZEN_MS;
+        if (!silent && !frozen) {
+            PREPARE_WATCHDOG.postDelayed(PREPARE_WATCH, PREPARE_WATCH_MS);
+            return;
+        }
+        String reason = silent
+                ? "Rust's background preparation stopped reporting "
+                        + ((now - sPrepareBeat) / 1000) + " s ago. Android may have stopped it to"
+                        + " free memory: close other apps and try again."
+                : "Rust's preparation stayed at " + step + " for "
+                        + (PREPARE_FROZEN_MS / 60_000) + " minutes without moving."
+                        + " This device may be too short of memory for it: close other apps and"
+                        + " try again.";
+        stopPrepareWatchdog();
+        updatePrepareStateFromService("failed", 0, reason);
+        Context context = sPrepareContext;
+        if (context == null) return;
+        ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+        context.stopService(new Intent(context, RustPrepareService.class));
+        // Reading the exporter's log walks the preparer's folders: not on the interface thread.
+        EXECUTOR.execute(() -> {
+            String message = describeFailure(context, reason);
+            MAIN.post(() -> context.sendBroadcast(new Intent(RustPrepareService.ACTION_PROGRESS)
+                    .setPackage(context.getPackageName())
+                    .putExtra(RustPrepareService.EXTRA_STAGE, "failed")
+                    .putExtra(RustPrepareService.EXTRA_PERCENT, 0)
+                    .putExtra(RustPrepareService.EXTRA_MESSAGE, message)));
+        });
+    }
+
+    /**
+     * The interface watches the preparation again. It could not see the reports made while its
+     * window was stopped, so the silence and the frozen step are measured from now.
+     */
+    public static void prepareObserved() {
+        if (!sPreparing) return;
+        long now = SystemClock.elapsedRealtime();
+        sPrepareBeat = now;
+        sPrepareStep = "";
+        sPrepareStepSince = now;
+        PREPARE_WATCHDOG.removeCallbacks(PREPARE_WATCH);
+        PREPARE_WATCHDOG.postDelayed(PREPARE_WATCH, PREPARE_WATCH_MS);
+    }
+
+    /** The failure nothing has shown yet, and forgets it. */
+    @Nullable
+    public static String takePrepareFailure() {
+        String failure = sPrepareFailure;
+        sPrepareFailure = null;
+        return failure;
+    }
+
+    /**
+     * Whether the preparer's own process is still there. Only its death is final: a report the
+     * interface has not seen yet may still be on its way.
+     */
+    private static boolean preparerAlive(Context context) {
+        if (context == null) return true;
+        try {
+            android.app.ActivityManager manager =
+                    (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (manager == null) return true;
+            String preparer = context.getPackageName() + ":rustprep";
+            for (android.app.ActivityManager.RunningAppProcessInfo process
+                    : manager.getRunningAppProcesses()) {
+                if (preparer.equals(process.processName)) return true;
+            }
+            return false;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private static void stopPrepareWatchdog() {
+        PREPARE_WATCHDOG.removeCallbacks(PREPARE_WATCH);
+    }
+
+    /** A preparation failure's reason, with what the exporter wrote last. */
+    public static String describeFailure(Context context, String reason) {
+        String tail = prepareLogTail(context);
+        return tail.isEmpty() ? reason : reason + "\n\nExporter log:\n" + tail;
+    }
+
+    /** The newest exporter log's end: the reason of a failure names a file, not its content. */
+    private static String prepareLogTail(Context context) {
+        File files = context.getFilesDir();
+        File newest = newestLog(new File(files, "kit"), 4, null);
+        newest = newestLog(new File(files, "resources"), 1, newest);
+        if (newest == null) return "";
+        try (RandomAccessFile file = new RandomAccessFile(newest, "r")) {
+            long size = file.length();
+            int bytes = (int) Math.min(900, size);
+            byte[] data = new byte[bytes];
+            file.seek(size - bytes);
+            int read = file.read(data);
+            return read <= 0 ? "" : new String(data, 0, read, StandardCharsets.UTF_8).trim();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private static File newestLog(File dir, int depth, File newest) {
+        File[] entries = dir.listFiles();
+        if (entries == null) return newest;
+        for (File entry : entries) {
+            if (entry.isDirectory()) {
+                if (depth > 0) newest = newestLog(entry, depth - 1, newest);
+            } else if (entry.getName().equals("export.log")
+                    || entry.getName().endsWith("-worker.log")) {
+                if (newest == null || entry.lastModified() > newest.lastModified()) {
+                    newest = entry;
+                }
+            }
+        }
+        return newest;
+    }
+
     public static void startBackgroundPrepare(Context context) {
         if (sPreparing) {
             Toast.makeText(context, R.string.rust_home_downloading, Toast.LENGTH_SHORT).show();
@@ -204,6 +348,13 @@ public final class RustClientManager {
         sPreparing = true;
         sPreparePercent = 0;
         sPrepareMessage = context.getString(R.string.rust_preparing_starting);
+        sPrepareContext = context.getApplicationContext();
+        sPrepareFailure = null;
+        sPrepareStep = "";
+        sPrepareStepSince = SystemClock.elapsedRealtime();
+        sPrepareBeat = sPrepareStepSince;
+        stopPrepareWatchdog();
+        PREPARE_WATCHDOG.postDelayed(PREPARE_WATCH, PREPARE_WATCH_MS);
         ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, context.getString(R.string.rust_preparing_title));
         ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE, 0, sPrepareMessage);
         Intent service = new Intent(context, RustPrepareService.class)
@@ -212,6 +363,7 @@ public final class RustClientManager {
     }
 
     public static void cancelBackgroundPrepare(Context context) {
+        stopPrepareWatchdog();
         sPreparing = false;
         sPreparePercent = 0;
         sPrepareMessage = "";
@@ -229,6 +381,20 @@ public final class RustClientManager {
 
     public static void updatePrepareStateFromService(String stage, int pct, @Nullable String msg) {
         boolean terminal = "done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage);
+        if (terminal) {
+            stopPrepareWatchdog();
+            if ("failed".equals(stage) && msg != null && !msg.isEmpty()) {
+                sPrepareFailure = msg;
+            }
+        } else {
+            long now = SystemClock.elapsedRealtime();
+            sPrepareBeat = now;
+            String step = stage + " " + pct + "%";
+            if (!step.equals(sPrepareStep)) {
+                sPrepareStep = step;
+                sPrepareStepSince = now;
+            }
+        }
         sPreparing = !terminal;
         sPreparePercent = terminal ? 0 : Math.max(0, Math.min(100, pct));
         sPrepareMessage = terminal || msg == null ? "" : msg;

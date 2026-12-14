@@ -912,7 +912,8 @@ def patch_headless_preparer(root: Path) -> None:
         '    heap_for(heap, max_heap_mib())\n'
         '}\n'
         '\n'
-        '/// Maximum exporter heap on Android; other targets retain their requests.\n'
+        '/// Maximum exporter heap on Android; other targets retain their requests. A phone\n'
+        '/// that can spare it keeps the 2 GiB one exporter JVM per lane asks for (`worker.rs`).\n'
         'pub fn max_heap_mib() -> Option<u64> {\n'
         '    if !SMALL_ANDROID {\n'
         '        return None;\n'
@@ -937,7 +938,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    if cfg!(target_pointer_width = "32") {\n'
         '        if total_kib.is_some_and(|kib| kib >= 1536 * 1024) { 512 } else { 384 }\n'
         '    } else if total_kib.is_some_and(|kib| kib >= 6 * 1024 * 1024) {\n'
-        '        1024\n'
+        '        2048\n'
         '    } else if total_kib.is_some_and(|kib| kib >= 3 * 1024 * 1024) {\n'
         '        768\n'
         '    } else {\n'
@@ -1308,6 +1309,221 @@ def patch_headless_preparer(root: Path) -> None:
         '    };\n'
         '    env.new_string(msg).map_or(std::ptr::null_mut(), |s| s.into_raw())\n'
         '}',
+    )
+
+
+STARLING_WATCHDOG = '\n\n/// Whether each export runs in a JVM of its own. Without it one JVM per lane stays alive with a\n/// 2 GiB heap (`worker.rs`), and a phone that cannot spare 2 GiB gives it less: the JVM then\n/// spends its time collecting where it should be exporting, and the preparation stands still at\n/// its first step. A JVM of its own gets the heap its own step asks for.\npub fn isolated_exports() -> bool {\n    SMALL_ANDROID && !matches!(max_heap_mib(), Some(cap) if cap >= 2048)\n}\n\n/// How long one exporter JVM may take: one still running after this is not progressing.\npub(crate) fn timeout() -> Duration {\n    if SMALL_ANDROID {\n        Duration::from_secs(20 * 60)\n    } else {\n        super::TIMEOUT\n    }\n}\n\n/// How long an exporter JVM may go without using the processor before it is stopped as stuck.\n/// A deadlock, or a crash handler waiting for a debugger, would otherwise hold the step for the\n/// whole of [`timeout`].\npub(crate) fn stall_timeout() -> Duration {\n    if SMALL_ANDROID {\n        Duration::from_secs(120)\n    } else {\n        Duration::from_secs(600)\n    }\n}\n\n/// Raised by [`cancel_exporters`]: an exporter asked after that reports the cancellation\n/// instead of running on. A JVM started later reads the new count and runs.\nstatic CANCELLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);\n\npub fn cancel_exporters() {\n    CANCELLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);\n}\n\nstatic LOG: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);\n\n/// The log of the JVM about to run, for the message that says why it was stopped.\npub(crate) fn set_log(path: &Path) {\n    if let Ok(mut log) = LOG.lock() {\n        *log = Some(path.to_path_buf());\n    }\n}\n\n/// The end of the log of the exporter that ran last.\npub fn log_tail() -> String {\n    LOG.lock()\n        .ok()\n        .and_then(|log| log.clone())\n        .map_or_else(String::new, |path| tail(&path, 800))\n}\n\n/// A file\'s last `bytes`, as text.\nfn tail(path: &Path, bytes: u64) -> String {\n    let Ok(mut file) = fs::File::open(path) else {\n        return String::new();\n    };\n    let start = file\n        .metadata()\n        .map(|meta| meta.len())\n        .unwrap_or(0)\n        .saturating_sub(bytes);\n    if std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(start)).is_err() {\n        return String::new();\n    }\n    let mut data = Vec::new();\n    if std::io::Read::read_to_end(&mut file, &mut data).is_err() {\n        return String::new();\n    }\n    String::from_utf8_lossy(&data).trim().to_owned()\n}\n\n/// The processor time a process used, in ticks; `None` when it cannot be read.\nfn cpu_ticks(pid: u32) -> Option<u64> {\n    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;\n    let fields: Vec<&str> = stat.split_once(\')\')?.1.split_whitespace().collect();\n    let user: u64 = fields.get(11)?.parse().ok()?;\n    let system: u64 = fields.get(12)?.parse().ok()?;\n    Some(user + system)\n}\n\n/// The memory a process has in use, in MiB, for the message that reports a stop.\nfn rss_mib(pid: u32) -> Option<u64> {\n    let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;\n    let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;\n    line.split_whitespace()\n        .nth(1)?\n        .parse::<u64>()\n        .ok()\n        .map(|kb| kb / 1024)\n}\n\n/// Watches one exporter JVM: [`Watch::check`] fails once it has gone [`stall_timeout`] without\n/// using the processor, or ran for [`timeout`]. The error says which, and what it wrote last.\npub(crate) struct Watch {\n    pid: u32,\n    generation: u64,\n    started: Instant,\n    ticks: Option<u64>,\n    active: Instant,\n}\n\nimpl Watch {\n    pub(crate) fn new(pid: u32, started: Instant) -> Self {\n        Self {\n            pid,\n            generation: CANCELLED.load(std::sync::atomic::Ordering::SeqCst),\n            started,\n            ticks: cpu_ticks(pid),\n            active: Instant::now(),\n        }\n    }\n\n    /// `Ok` while the JVM may keep running.\n    pub(crate) fn check(&mut self) -> Result<(), String> {\n        if CANCELLED.load(std::sync::atomic::Ordering::SeqCst) != self.generation {\n            return Err("The Rust preparation was cancelled".into());\n        }\n        match cpu_ticks(self.pid) {\n            Some(ticks) if Some(ticks) != self.ticks => {\n                self.ticks = Some(ticks);\n                self.active = Instant::now();\n            }\n            // Unreadable: it may be working, so only the time limit below bounds it.\n            None => self.active = Instant::now(),\n            _ => {}\n        }\n        let idle = self.active.elapsed();\n        if idle > stall_timeout() {\n            return Err(format!(\n                "the exporter stopped responding ({}s without using the processor, \\\n                 {} MiB in use){}",\n                idle.as_secs(),\n                rss_mib(self.pid).unwrap_or(0),\n                evidence(),\n            ));\n        }\n        let elapsed = self.started.elapsed();\n        if elapsed > timeout() {\n            return Err(format!(\n                "the exporter took over {} minutes and was stopped ({} MiB in use){}",\n                elapsed.as_secs() / 60,\n                rss_mib(self.pid).unwrap_or(0),\n                evidence(),\n            ));\n        }\n        Ok(())\n    }\n}\n\n/// The end of the exporter\'s log, when it wrote something.\nfn evidence() -> String {\n    let tail = log_tail();\n    if tail.is_empty() {\n        String::new()\n    } else {\n        format!("\\nIts last output:\\n{tail}")\n    }\n}\n'
+
+
+def patch_prepare_watchdog(root: Path) -> None:
+    """A preparation must finish or say why. An exporter JVM that hangs, thrashes or is stopped
+    by Android may not hold the dialog at one percentage: `java.rs` and `worker.rs` each waited
+    an hour for one, and a phone whose exporter cannot get the memory it asks for never got that
+    far."""
+    starling_rs = root / "crates/sunrise-prepare/src/java/starling.rs"
+    replace_exact(
+        starling_rs,
+        '    if let Some(cap) = limit.filter(|cap| bytes.is_none_or(|n| n > cap * 1024 * 1024)) {\n'
+        '        format!("-Xmx{cap}M")\n'
+        '    } else {\n'
+        '        format!("-Xmx{heap}")\n'
+        '    }\n'
+        '}',
+        '    if let Some(cap) = limit.filter(|cap| bytes.is_none_or(|n| n > cap * 1024 * 1024)) {\n'
+        '        format!("-Xmx{cap}M")\n'
+        '    } else {\n'
+        '        format!("-Xmx{heap}")\n'
+        '    }\n'
+        '}' + STARLING_WATCHDOG,
+    )
+
+    # 1. Every JVM `java.rs` starts: stopped when it stops working, or when it is cancelled.
+    java_rs = root / "crates/sunrise-prepare/src/java.rs"
+    replace_exact(
+        java_rs,
+        '    let start = Instant::now();\n'
+        '    loop {\n'
+        '        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {\n'
+        '            return if status.success() {\n'
+        '                Ok(())\n'
+        '            } else {\n'
+        '                Err(format!("{program} failed ({status})"))\n'
+        '            };\n'
+        '        }\n'
+        '        if start.elapsed() > TIMEOUT {\n'
+        '            let _ = child.kill();\n'
+        '            let _ = child.wait();\n'
+        '            return Err(format!("{program} took over an hour and was stopped"));\n'
+        '        }\n'
+        '        std::thread::sleep(Duration::from_millis(50));\n'
+        '    }\n',
+        '    let start = Instant::now();\n'
+        '    let mut watch = starling::Watch::new(child.id(), start);\n'
+        '    let mut checks = 0u32;\n'
+        '    loop {\n'
+        '        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {\n'
+        '            return if status.success() {\n'
+        '                Ok(())\n'
+        '            } else {\n'
+        '                Err(format!("{program} failed ({status})"))\n'
+        '            };\n'
+        '        }\n'
+        '        checks = checks.wrapping_add(1);\n'
+        '        if checks % 10 == 0 {\n'
+        '            if let Err(reason) = watch.check() {\n'
+        '                let _ = child.kill();\n'
+        '                let _ = child.wait();\n'
+        '                return Err(reason);\n'
+        '            }\n'
+        '        }\n'
+        '        std::thread::sleep(Duration::from_millis(50));\n'
+        '    }\n',
+    )
+
+    # 2. The JVM a lane keeps alive answers through a pipe: wait for that answer in steps, so a
+    #    worker that hangs before its first one (it bootstraps vanilla first) is stopped too.
+    worker_rs = root / "crates/sunrise-prepare/src/worker.rs"
+    replace_exact(
+        worker_rs,
+        '        let reply = self\n'
+        '            .replies\n'
+        '            .recv_timeout(std::time::Duration::from_secs(3600))\n'
+        '            .map_err(|e| format!("Exporter JVM stopped or timed out: {e}"))?\n'
+        '            .map_err(|e| e.to_string())?;\n',
+        '        let mut watch = java::Watch::new(self.child.id(), std::time::Instant::now());\n'
+        '        let reply = loop {\n'
+        '            match self\n'
+        '                .replies\n'
+        '                .recv_timeout(std::time::Duration::from_millis(500))\n'
+        '            {\n'
+        '                Ok(Ok(reply)) => break reply,\n'
+        '                Ok(Err(error)) => {\n'
+        '                    return Err(format!("Exporter JVM stopped or timed out: {error}"));\n'
+        '                }\n'
+        '                Err(mpsc::RecvTimeoutError::Timeout) => {\n'
+        '                    if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {\n'
+        '                        return Err(format!(\n'
+        '                            "Exporter JVM stopped ({status}) while running {main}"\n'
+        '                        ));\n'
+        '                    }\n'
+        '                    if let Err(reason) = watch.check() {\n'
+        '                        let _ = self.child.kill();\n'
+        '                        let _ = self.child.wait();\n'
+        '                        return Err(reason);\n'
+        '                    }\n'
+        '                }\n'
+        '                Err(e) => return Err(format!("Exporter JVM stopped or timed out: {e}")),\n'
+        '            }\n'
+        '        };\n',
+    )
+
+    # 3. What the rest of the program needs: the log of the JVM that runs now, and a way to stop
+    #    the JVMs of a preparation that the player cancelled.
+    lib_rs = root / "crates/sunrise-prepare/src/lib.rs"
+    replace_exact(
+        lib_rs,
+        '        log: &fs::File,\n'
+        '        log_path: &Path,\n'
+        '    ) -> Result<(), String> {\n'
+        '        let classes = self.bundle()?.join(if side == CLIENT_SIDE {\n',
+        '        log: &fs::File,\n'
+        '        log_path: &Path,\n'
+        '    ) -> Result<(), String> {\n'
+        '        java::set_log(log_path);\n'
+        '        let classes = self.bundle()?.join(if side == CLIENT_SIDE {\n',
+    )
+    replace_exact(
+        lib_rs,
+        '/// Prepares the resources; returns their folder (`resources_dir`).\n',
+        '/// Stops the exporter JVMs of the preparation running now: it reports a cancellation\n'
+        '/// instead of keeping the processor and the battery until it is done.\n'
+        'pub fn cancel_exporters() {\n'
+        '    java::cancel_exporters();\n'
+        '}\n'
+        '\n'
+        '/// The end of the log of the exporter that ran last, for a launcher\'s failure message.\n'
+        'pub fn exporter_log_tail() -> String {\n'
+        '    java::log_tail()\n'
+        '}\n'
+        '\n'
+        '/// Whether this device runs each export in a JVM of its own.\n'
+        'pub fn isolated_exports() -> bool {\n'
+        '    java::isolated_exports()\n'
+        '}\n'
+        '\n'
+        '/// Prepares the resources; returns their folder (`resources_dir`).\n',
+    )
+
+    # 4. The headless preparation on Android: one JVM per export where the phone has no 2 GiB to
+    #    keep one alive, a message that says how long the step running now has been running, and
+    #    a cancel that reaches the JVMs.
+    android_rs = root / "crates/sunrise-client/src/android.rs"
+    replace_exact(
+        android_rs,
+        '        std::env::set_var("SUNRISE_NO_DISCORD", "1");\n',
+        '        std::env::set_var("SUNRISE_NO_DISCORD", "1");\n'
+        '        if sunrise_prepare::isolated_exports() {\n'
+        '            std::env::set_var("SUNRISE_PREPARE_ISOLATED", "1");\n'
+        '        }\n',
+    )
+    replace_exact(
+        android_rs,
+        'fn set_headless_state(stage: &str, pct: i32, message: &str) {\n'
+        '    if let Ok(mut g) = HEADLESS_STATE.lock() {\n'
+        '        *g = Some((stage.to_owned(), pct.clamp(0, 100), message.to_owned()));\n'
+        '    }\n'
+        '}\n',
+        'fn set_headless_state(stage: &str, pct: i32, message: &str) {\n'
+        '    if let Ok(mut g) = HEADLESS_STATE.lock() {\n'
+        '        *g = Some((stage.to_owned(), pct.clamp(0, 100), message.to_owned()));\n'
+        '    }\n'
+        '}\n'
+        '\n'
+        '/// When the step showing now began. Its message says how long it has been running, so a\n'
+        '/// slow phone\'s preparation looks alive instead of stuck at one percentage.\n'
+        'static STAGE_SINCE: std::sync::Mutex<Option<(String, std::time::Instant)>> =\n'
+        '    std::sync::Mutex::new(None);\n'
+        '\n'
+        'fn stage_waited(line: &str) -> String {\n'
+        '    let now = std::time::Instant::now();\n'
+        '    let since = STAGE_SINCE.lock().ok().and_then(|mut since| {\n'
+        '        if since\n'
+        '            .as_ref()\n'
+        '            .is_some_and(|(seen, _)| seen.as_str() == line)\n'
+        '        {\n'
+        '            since.as_ref().map(|(_, at)| *at)\n'
+        '        } else {\n'
+        '            *since = Some((line.to_owned(), now));\n'
+        '            Some(now)\n'
+        '        }\n'
+        '    });\n'
+        '    since.map_or_else(String::new, |at| {\n'
+        '        let secs = at.elapsed().as_secs();\n'
+        '        format!(" ({}m {:02}s)", secs / 60, secs % 60)\n'
+        '    })\n'
+        '}\n',
+    )
+    replace_exact(
+        android_rs,
+        '                            let short: String = line.chars().take(64).collect();\n'
+        '                            set_headless_state("preparing", pct.clamp(78, 97), &format!("Preparing Rust resources: {short}"));\n',
+        '                            let short: String = line.chars().take(64).collect();\n'
+        '                            set_headless_state(\n'
+        '                                "preparing",\n'
+        '                                pct.clamp(78, 97),\n'
+        '                                &format!(\n'
+        '                                    "Preparing Rust resources: {short}{}",\n'
+        '                                    stage_waited(line)\n'
+        '                                ),\n'
+        '                            );\n',
+    )
+    replace_exact(
+        android_rs,
+        'pub fn cancel_headless_prepare() {\n'
+        '    HEADLESS_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);\n',
+        'pub fn cancel_headless_prepare() {\n'
+        '    HEADLESS_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);\n'
+        '    sunrise_prepare::cancel_exporters();\n',
     )
 
 
@@ -3334,6 +3550,7 @@ def main() -> None:
     patch_direct_game_mode(root)
     patch_touch_profile_live(root)
     patch_headless_preparer(root)
+    patch_prepare_watchdog(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)

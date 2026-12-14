@@ -353,6 +353,7 @@ public class MainMenuFragment extends Fragment {
             requireContext().registerReceiver(mRustStateReceiver, filter);
         }
         mReceiverRegistered = true;
+        RustClientManager.prepareObserved();
     }
 
     @Override

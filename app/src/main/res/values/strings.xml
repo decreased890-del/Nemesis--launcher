@@ -1133,6 +1133,11 @@
     <string name="rust_preparing_title">Preparing Rust</string>
     <string name="rust_preparing_starting">Starting Rust download…</string>
     <string name="rust_preparing_failed">Rust preparation failed: %1$s</string>
+    <string name="rust_prepare_failed_title">Rust preparation failed</string>
+    <string name="rust_prepare_retry">Retry</string>
+    <string name="rust_prepare_copy">Copy details</string>
+    <string name="rust_prepare_copied">Details copied</string>
+    <string name="rust_prepare_diagnostics">Diagnostics</string>
     <string name="rust_home_downloading">Downloading Rust game files…</string>
     <string name="rust_ota_checking">Checking for Rust updates…</string>
     <string name="rust_ota_up_to_date">Rust engine is up to date.</string>

@@ -14,6 +14,7 @@ import android.system.Os;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -472,6 +473,12 @@ public class LauncherActivity extends BaseActivity {
             registerReceiver(mUiPrefReceiver, uiPrefFilter);
         }
         mBackgroundReceiverRegistered = true;
+        // The window was stopped: the preparation reported to nobody while it was.
+        RustClientManager.prepareObserved();
+        String failure = RustClientManager.takePrepareFailure();
+        if (failure != null) {
+            showRustPrepareFailure(failure);
+        }
     }
 
     @Override
@@ -904,8 +911,9 @@ public class LauncherActivity extends BaseActivity {
                         msg != null && !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
             } else {
                 ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
-                if ("failed".equals(stage) && msg != null && !msg.isEmpty()) {
-                    Toast.makeText(LauncherActivity.this, msg, Toast.LENGTH_LONG).show();
+                String failure = RustClientManager.takePrepareFailure();
+                if (failure != null) {
+                    showRustPrepareFailure(failure);
                 }
             }
             Fragment current = getCurrentFragment();
@@ -914,6 +922,40 @@ public class LauncherActivity extends BaseActivity {
             }
         }
     };
+
+    /**
+     * A Rust preparation's failure, whole. A toast cannot hold the reason, and the reason is
+     * what tells the player whether to free memory, wait or report the device.
+     */
+    private void showRustPrepareFailure(String reason) {
+        if (isFinishing() || isDestroyed()) return;
+        String message = git.artdeell.nemesis.rust.RustClientManager.describeFailure(this, reason);
+        TextView text = new TextView(this);
+        text.setText(message);
+        text.setTextIsSelectable(true);
+        text.setLineSpacing(0f, 1.15f);
+        int pad = dp(20);
+        text.setPadding(pad, dp(12), pad, dp(12));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(text);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.rust_prepare_failed_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.rust_prepare_retry, (dialog, which) ->
+                        git.artdeell.nemesis.rust.RustClientManager.startBackgroundPrepare(this))
+                .setNegativeButton(R.string.rust_prepare_copy, (dialog, which) -> {
+                    android.content.ClipboardManager clipboard =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                getString(R.string.rust_prepare_failed_title), message));
+                        Toast.makeText(this, R.string.rust_prepare_copied, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNeutralButton(R.string.rust_prepare_diagnostics, (dialog, which) ->
+                        git.artdeell.nemesis.rust.RustClientManager.openDiagnostics(this))
+                .show();
+    }
 
     private void syncRustPrepareProgress() {
         if (RustClientManager.isPreparing()) {
