@@ -38,10 +38,12 @@ public final class RustConfigStore {
 
     private List<File> roots() {
         List<File> list = new ArrayList<>(2);
-        File priv = mContext.getFilesDir();
-        if (priv != null) list.add(priv);
-        File shared = adoptedSharedFolder();
-        if (shared != null && !shared.equals(priv)) list.add(shared);
+        // The game's own folder first: a setting is read from where the game keeps it, so the
+        // pages show the game's settings and not an older copy's.
+        File primary = primaryRoot();
+        list.add(primary);
+        File other = primary.equals(mContext.getFilesDir()) ? adoptedSharedFolder() : mContext.getFilesDir();
+        if (other != null && !other.equals(primary)) list.add(other);
         return list;
     }
 
