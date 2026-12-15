@@ -141,7 +141,7 @@ public class StarlingActivity extends NativeActivity {
             }
         }
         File ota = git.artdeell.nemesis.rust.RustClientManager.findOtaSunriseLib(this);
-        if (ota != null && ota.isFile()) {
+        if (ota != null && ota.isFile() && !engineUpdateOutOfDate(ota)) {
             try {
                 Os.setenv(GAME_LIBRARY, ota.getPath(), true);
                 System.load(ota.getPath());
@@ -173,6 +173,31 @@ public class StarlingActivity extends NativeActivity {
         } catch (UnsatisfiedLinkError e) {
             Toast.makeText(this, "Rust engine native library unavailable for this device ABI", Toast.LENGTH_LONG).show();
             finish();
+            return false;
+        }
+    }
+
+    /**
+     * Whether the engine the APK carries is newer than the downloaded one, so the download must
+     * not cover it. An engine update is downloaded for the APK that asked for it; when a newer APK
+     * is installed after that (a release with the same fix in its own engine), the download is the
+     * older code and would keep the very bug the new APK fixes — the game folder that lost the
+     * player's files, here. The APK's engine is used until an update is downloaded again, which
+     * makes the download the newer one.
+     */
+    private boolean engineUpdateOutOfDate(File ota) {
+        try {
+            String apk = getApplicationInfo().sourceDir;
+            if (apk == null) return false;
+            long apkTime = new File(apk).lastModified();
+            long otaTime = ota.lastModified();
+            if (apkTime <= 0 || otaTime <= 0) return false;
+            boolean newer = apkTime > otaTime + 60_000L;
+            if (newer) {
+                android.util.Log.i("Starling", "the APK's engine is newer than the downloaded one: using it");
+            }
+            return newer;
+        } catch (Throwable t) {
             return false;
         }
     }

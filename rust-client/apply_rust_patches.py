@@ -1527,6 +1527,44 @@ def patch_prepare_watchdog(root: Path) -> None:
     )
 
 
+def patch_shared_folder_repair(root: Path) -> None:
+    """The engine adopts shared storage as the game folder as soon as it holds options.txt, and
+    moves the player's files there at a start. A launcher that wrote a setting into that folder
+    first (the launcher's own settings pages write options.txt) made it look adopted while the
+    player's files were still in the app's own folder: the next start opened an empty game folder,
+    and the player lost their worlds, settings and controls. Whatever is missing on the shared
+    side is now brought over; nothing overwrites what is there already."""
+    android_rs = root / "crates/sunrise-client/src/android.rs"
+    replace_exact(
+        android_rs,
+        '    hide_from_gallery(shared);\n'
+        '    shared.clone()\n'
+        '}\n',
+        '    // The launcher may have written a setting here before the game moved the player\'s files\n'
+        '    // over (its own settings pages write options.txt, which is what makes this folder look\n'
+        '    // adopted): the game then opened a folder with settings in it and none of the player\'s.\n'
+        '    // Bring over what is missing; what is here already stays as it is.\n'
+        '    if shared.join("options.txt").exists() && private.join("options.txt").exists() {\n'
+        '        for name in MOVED_TOO.iter().chain(PLAYER_FILES).copied() {\n'
+        '            let from = private.join(name);\n'
+        '            let to = shared.join(name);\n'
+        '            if from.exists() && !to.exists() {\n'
+        '                if let Err(e) = copy_tree(&from, &to) {\n'
+        '                    notes.push(format!(\n'
+        '                        "Sunrise: could not bring {} to {}: {e}",\n'
+        '                        from.display(),\n'
+        '                        to.display()\n'
+        '                    ));\n'
+        '                }\n'
+        '            }\n'
+        '        }\n'
+        '    }\n'
+        '    hide_from_gallery(shared);\n'
+        '    shared.clone()\n'
+        '}\n',
+    )
+
+
 def patch_boot_splash(root: Path) -> None:
     boot_png = Path(__file__).resolve().parent / "boot_splash.png"
     if not boot_png.is_file():
@@ -3551,6 +3589,7 @@ def main() -> None:
     patch_touch_profile_live(root)
     patch_headless_preparer(root)
     patch_prepare_watchdog(root)
+    patch_shared_folder_repair(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)

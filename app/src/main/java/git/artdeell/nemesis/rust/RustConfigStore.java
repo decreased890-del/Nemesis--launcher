@@ -40,14 +40,32 @@ public final class RustConfigStore {
         List<File> list = new ArrayList<>(2);
         File priv = mContext.getFilesDir();
         if (priv != null) list.add(priv);
-        File shared = RustClientManager.sharedRustFolder(mContext);
+        File shared = adoptedSharedFolder();
         if (shared != null && !shared.equals(priv)) list.add(shared);
         return list;
     }
 
     private File primaryRoot() {
-        File shared = RustClientManager.sharedRustFolder(mContext);
+        File shared = adoptedSharedFolder();
         return shared != null ? shared : mContext.getFilesDir();
+    }
+
+    /**
+     * The shared folder, but only once the game plays in it. The engine moves the player's files
+     * there at a start and adopts the folder from then on: it takes shared storage for the game
+     * folder as soon as that folder holds {@code options.txt} (android.rs {@code game_folder}).
+     * A setting written there by the launcher before the move made the folder look adopted with
+     * none of the player's files in it, so the next start opened an empty game folder — no worlds,
+     * no settings, default controls, as if the game had just been installed. Writing here waits
+     * for the move; until then the app's own files are the game folder.
+     */
+    private File adoptedSharedFolder() {
+        File shared = RustClientManager.sharedRustFolder(mContext);
+        if (shared == null) return null;
+        File own = mContext.getFilesDir();
+        boolean adopted = new File(shared, "options.txt").isFile()
+                || !new File(own, "options.txt").isFile();
+        return adopted ? shared : null;
     }
 
     public File activeGameDir() {
