@@ -1527,6 +1527,46 @@ def patch_prepare_watchdog(root: Path) -> None:
     )
 
 
+def patch_connect_cancel_touch(root: Path) -> None:
+    """ConnectScreen ("Connecting to the server...", with Cancel) and ServerReconfigScreen are
+    drawn over the empty world the connection feeds, while the game is still `Screen::Playing`:
+    `pad_in_menu()` says "gameplay" there, so `mobile_touch` took a tap on Cancel for a touch on
+    the world (a camera turn, an attack) and never made it the click the button waits for. The
+    Cancel was drawn and never answered.
+
+    The touch takes the menu path while one of those screens shows a button: `android_menu_touch`
+    turns it into the cursor move and the press the click handlers read."""
+    rs = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
+    replace_exact(
+        rs,
+        "        let in_menu = self.pad_in_menu();\n"
+        "        self.client.mobile.controls.in_menu =\n"
+        "            in_menu && !(self.client.screen == Screen::Options && self.options_waiting_for_key());\n",
+        "        // ConnectScreen's Cancel and ServerReconfigScreen's Disconnect are screen buttons\n"
+        "        // over the world the connection feeds, with the game still `Screen::Playing`: a tap\n"
+        "        // on them must be the menu's, or it turns the camera instead of answering.\n"
+        "        let in_menu = self.pad_in_menu() || self.connect_screen_button_up();\n"
+        "        self.client.mobile.controls.in_menu =\n"
+        "            in_menu && !(self.client.screen == Screen::Options && self.options_waiting_for_key());\n",
+    )
+
+    # The connect screens are the one case of a button over `Screen::Playing`; the game is told
+    # so in one place, beside the click handler that answers it.
+    replace_exact(
+        rs,
+        "    fn android_label_typing(&mut self, out: &Output) -> bool {\n",
+        "    /// Whether ConnectScreen's Cancel or ServerReconfigScreen's Disconnect is on screen:\n"
+        "    /// buttons over the world a connection feeds, which a touch must reach as clicks.\n"
+        "    fn connect_screen_button_up(&self) -> bool {\n"
+        "        self.remote_loading()\n"
+        "            && (self.connect_cancel(self.gui_size()).is_some()\n"
+        "                || self.client.remote.as_ref().is_some_and(|r| r.reconfiguring.is_some()))\n"
+        "    }\n"
+        "\n"
+        "    fn android_label_typing(&mut self, out: &Output) -> bool {\n",
+    )
+
+
 def patch_shared_folder_repair(root: Path) -> None:
     """The engine adopts shared storage as the game folder as soon as it holds options.txt, and
     moves the player's files there at a start. A launcher that wrote a setting into that folder
@@ -3590,6 +3630,7 @@ def main() -> None:
     patch_headless_preparer(root)
     patch_prepare_watchdog(root)
     patch_shared_folder_repair(root)
+    patch_connect_cancel_touch(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)
