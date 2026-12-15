@@ -198,8 +198,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                 mSearchFilters.loader = arguments.getString(ARG_LOADER);
             }
         }
-        if (mSearchFilters.rustMode && mSearchFilters.contentType == SearchFilters.CONTENT_MODPACK) {
-            mSearchFilters.setContentType(SearchFilters.CONTENT_MOD);
+        if (mSearchFilters.rustMode && !contentTypeAvailable(mSearchFilters.contentType)) {
+            mSearchFilters.setContentType(firstRustContentType());
         }
     }
 
@@ -247,8 +247,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             final int type = TAB_TYPES[i];
             View tab = view.findViewById(TAB_IDS[i]);
             tab.setOnClickListener(v -> selectContentType(type, true));
-            if (mSearchFilters.rustMode
-                    && (type == SearchFilters.CONTENT_MODPACK || type == SearchFilters.CONTENT_WORLD)) {
+            if (mSearchFilters.rustMode && !contentTypeAvailable(type)) {
                 tab.setVisibility(View.GONE);
             }
         }
@@ -351,19 +350,34 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         boolean rustMode = RustClientManager.isRustMode(requireContext());
         if (mSearchFilters.rustMode == rustMode) return;
         mSearchFilters.rustMode = rustMode;
-        View modpackTab = requireView().findViewById(R.id.search_mod_tab_modpack);
-        if (modpackTab != null) {
-            modpackTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
-        }
-        View worldTab = requireView().findViewById(R.id.search_mod_tab_world);
-        if (worldTab != null) {
-            worldTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            View tab = requireView().findViewById(TAB_IDS[i]);
+            if (tab != null) {
+                tab.setVisibility(rustMode && !contentTypeAvailable(TAB_TYPES[i])
+                        ? View.GONE : View.VISIBLE);
+            }
         }
         int nextType = mSearchFilters.contentType;
-        if (rustMode && (nextType == SearchFilters.CONTENT_MODPACK || nextType == SearchFilters.CONTENT_WORLD)) {
-            nextType = SearchFilters.CONTENT_MOD;
+        if (rustMode && !contentTypeAvailable(nextType)) {
+            nextType = firstRustContentType();
         }
         selectContentType(nextType, true);
+    }
+
+    /**
+     * Whether Discover offers this kind of content in the edition being browsed. The Rust edition
+     * has no modpacks and no mods of its own, and takes no worlds from a browser: it plays resource
+     * packs and shaders only.
+     */
+    private boolean contentTypeAvailable(int contentType) {
+        if (!mSearchFilters.rustMode) return true;
+        return contentType == SearchFilters.CONTENT_RESOURCEPACK
+                || contentType == SearchFilters.CONTENT_SHADER;
+    }
+
+    /** What Discover shows first in the Rust edition: the first kind of content it offers. */
+    private static int firstRustContentType() {
+        return SearchFilters.CONTENT_RESOURCEPACK;
     }
 
     /** @return true when this fragment browses modpacks, false when it browses mods */
