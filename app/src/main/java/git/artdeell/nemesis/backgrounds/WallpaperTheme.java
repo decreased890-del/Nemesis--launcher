@@ -600,6 +600,7 @@ public final class WallpaperTheme {
                 || id == R.id.nav_worlds_button
                 || id == R.id.nav_booster_button
                 || id == R.id.nav_skins_button
+                || id == R.id.nav_inventory_button
                 || id == R.id.nav_controls_button
                 || id == R.id.nav_backgrounds_button
                 || id == R.id.nav_rust_core_button

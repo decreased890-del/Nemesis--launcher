@@ -51,6 +51,7 @@ import git.artdeell.nemesis.fragments.GamepadMapperFragment;
 import git.artdeell.nemesis.fragments.InstanceEditorFragment;
 import git.artdeell.nemesis.fragments.InstanceListFragment;
 import git.artdeell.nemesis.fragments.InstanceManageFragment;
+import git.artdeell.nemesis.fragments.InventoryFragment;
 import git.artdeell.nemesis.fragments.MainMenuFragment;
 import git.artdeell.nemesis.fragments.RustContentFragment;
 import git.artdeell.nemesis.fragments.InstallTargetFragment;
@@ -95,7 +96,7 @@ public class LauncherActivity extends BaseActivity {
     private static final int[] NAV_BUTTON_IDS = {
             R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_instances_button,
             R.id.nav_worlds_button, R.id.nav_booster_button, R.id.nav_skins_button,
-            R.id.nav_controls_button, R.id.nav_backgrounds_button, R.id.nav_rust_core_button,
+            R.id.nav_inventory_button, R.id.nav_controls_button, R.id.nav_backgrounds_button, R.id.nav_rust_core_button,
             R.id.nav_storage_button, R.id.nav_logs_button, R.id.nav_settings_button
     };
 
@@ -697,6 +698,10 @@ public class LauncherActivity extends BaseActivity {
             if(getCurrentFragment() instanceof SkinLibraryFragment) return;
             swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
         });
+        findViewById(R.id.nav_inventory_button).setOnClickListener(v -> {
+            if(getCurrentFragment() instanceof InventoryFragment) return;
+            swapNavFragment(InventoryFragment.class, InventoryFragment.TAG, null);
+        });
         findViewById(R.id.nav_controls_button).setOnClickListener(v ->
                 openSettingsTab(RustClientManager.isRustMode(this)
                         ? LauncherPreferenceFragment.TAB_RUST_CONTROLS
@@ -987,6 +992,7 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof ModpackVersionsFragment || fragment instanceof ModVersionListFragment)
             return R.drawable.bg_discover;
         if(fragment instanceof SkinLibraryFragment) return R.drawable.bg_instances;
+        if(fragment instanceof InventoryFragment) return R.drawable.bg_instances;
         if(fragment instanceof RustContentFragment || fragment instanceof InstallTargetFragment)
             return R.drawable.bg_instances;
         return R.drawable.bg_settings;
@@ -1018,6 +1024,8 @@ public class LauncherActivity extends BaseActivity {
             activeId = R.id.nav_discover_button;
         } else if(fragment instanceof SkinLibraryFragment) {
             activeId = R.id.nav_skins_button;
+        } else if(fragment instanceof InventoryFragment) {
+            activeId = R.id.nav_inventory_button;
         } else if(fragment instanceof BackgroundsFragment) {
             activeId = R.id.nav_backgrounds_button;
         }

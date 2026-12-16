@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A figure in a frame: the player's inventory. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="false">
+    <path
+        android:pathData="M4.0,3.0 L20.0,3.0 C20.6,3.0 21.0,3.4 21.0,4.0 L21.0,20.0 C21.0,20.6 20.6,21.0 20.0,21.0 L4.0,21.0 C3.4,21.0 3.0,20.6 3.0,20.0 L3.0,4.0 C3.0,3.4 3.4,3.0 4.0,3.0 Z"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/nt_3f3b38"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        />
+    <path
+        android:pathData="M12.0,6.4 L14.2,6.4 L14.2,9.2 L16.6,10.4 L16.6,15.2 L14.6,15.2 L14.6,18.4 L9.4,18.4 L9.4,15.2 L7.4,15.2 L7.4,10.4 L9.8,9.2 L9.8,6.4 Z"
+        android:fillColor="@color/nt_3f3b38"
+        />
+</vector>

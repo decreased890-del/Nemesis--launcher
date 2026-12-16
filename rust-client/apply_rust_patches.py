@@ -1527,6 +1527,72 @@ def patch_prepare_watchdog(root: Path) -> None:
     )
 
 
+def patch_launcher_cape(root: Path) -> None:
+    """A cape equipped in the launcher is the one the game draws.
+
+    The game keeps its own cape choice per profile (Options > Skin Customization) and hides every
+    cape while `modelPart_cape` is off, which a fresh options.txt is. The launcher equips a cape
+    by writing `nemesis-cape.png` into the game folder — that file is the player's most recent
+    choice, so it outranks what an earlier session remembered, and it turns the model part on
+    (the game rewrites options.txt from memory, so a cape equipped mid-session would otherwise
+    stay hidden until the player found the option)."""
+    status_client_rs = root / "crates/sunrise-client-gameplay/src/game/network/remote/status_client.rs"
+    replace_exact(
+        status_client_rs,
+        '            let show_cape = self.client.settings.file.bool("modelPart_cape");\n',
+        '            let mut show_cape = self.client.settings.file.bool("modelPart_cape");\n'
+        '            // Nemesis: a cape equipped in the launcher is worn. The launcher writes the\n'
+        '            // option too, but the game rewrites options.txt from memory, so a cape\n'
+        '            // equipped since the game last read the file must still show.\n'
+        '            if !show_cape\n'
+        '                && sunrise_gameplay_common::game::options_path()\n'
+        '                    .parent()\n'
+        '                    .map(|dir| dir.join("nemesis-cape.png").is_file())\n'
+        '                    .unwrap_or(false)\n'
+        '            {\n'
+        '                show_cape = true;\n'
+        '            }\n',
+    )
+
+    wardrobe_rs = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin/wardrobe.rs"
+    replace_exact(
+        wardrobe_rs,
+        '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
+        '        let image = Self::cape_image(&choice).ok().flatten();\n',
+        '        let mut choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
+        '        // Nemesis: the launcher writes nemesis-cape.png when a cape is equipped there and\n'
+        '        // deletes it when the cape is taken off, so the file is the player\'s most recent\n'
+        '        // choice. It outranks what the wardrobe remembers from an earlier session in the\n'
+        '        // game, which used to keep the launcher\'s cape from ever appearing.\n'
+        '        if Self::player_dir().join("nemesis-cape.png").is_file() {\n'
+        '            choice = CapeChoice::Local("nemesis-cape".to_string());\n'
+        '        }\n'
+        '        let image = Self::cape_image(&choice).ok().flatten();\n',
+    )
+    replace_exact(
+        wardrobe_rs,
+        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
+        '        let CapeChoice::Local(id) = choice else {\n'
+        '            return Ok(None);\n'
+        '        };\n'
+        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
+        '        Self::decode_cape(&path).map(Some)\n'
+        '    }\n',
+        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
+        '        let CapeChoice::Local(id) = choice else {\n'
+        '            return Ok(None);\n'
+        '        };\n'
+        '        // The launcher\'s cape is not in the wardrobe\'s library: it sits in the game folder.\n'
+        '        let launcher_cape = Self::player_dir().join("nemesis-cape.png");\n'
+        '        if id == "nemesis-cape" && launcher_cape.is_file() {\n'
+        '            return Self::decode_cape(&launcher_cape).map(Some);\n'
+        '        }\n'
+        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
+        '        Self::decode_cape(&path).map(Some)\n'
+        '    }\n',
+    )
+
+
 def patch_connect_cancel_touch(root: Path) -> None:
     """ConnectScreen ("Connecting to the server...", with Cancel) and ServerReconfigScreen are
     drawn over the empty world the connection feeds, while the game is still `Screen::Playing`:
@@ -3631,6 +3697,7 @@ def main() -> None:
     patch_prepare_watchdog(root)
     patch_shared_folder_repair(root)
     patch_connect_cancel_touch(root)
+    patch_launcher_cape(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)
