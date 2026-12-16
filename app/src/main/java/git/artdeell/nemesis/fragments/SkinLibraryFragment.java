@@ -65,6 +65,19 @@ public class SkinLibraryFragment extends Fragment {
 
     /** Pages loaded one after another while the grid still does not scroll */
     private static final int MAX_AUTO_PAGES = 5;
+    /**
+     * The cards' rendered pictures, by item. A card that leaves the screen and comes back is
+     * bound again, and binding rendered its picture from the beginning — the card was blank until
+     * that finished, and a full list refresh (a page arriving, a card being selected) did it to
+     * every card at once: the skins above the screen came back empty. Now the picture is kept.
+     */
+    private final android.util.LruCache<String, Bitmap> mCardImages =
+            new android.util.LruCache<String, Bitmap>(32 * 1024 * 1024) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return value.getAllocationByteCount();
+                }
+            };
     /** Pages always loaded, so the grid is never a single lonely row */
     private static final int MIN_AUTO_PAGES = 2;
     /** Tries of the opening page: the source throttles bursts of requests */
@@ -296,8 +309,9 @@ public class SkinLibraryFragment extends Fragment {
                     if (!isAdded() || token != mRequestToken) return;
                     mLoading = false;
                     mPage = loadedPage;
+                    int first = mItems.size();
                     mItems.addAll(loaded);
-                    mAdapter.notifyDataSetChanged();
+                    mAdapter.notifyItemRangeInserted(first, loaded.size());
                     if (loadedCount == 1) mProgress.setVisibility(View.GONE);
                     if (mItems.size() > 0) mStatus.setVisibility(View.GONE);
                 });
@@ -421,10 +435,19 @@ public class SkinLibraryFragment extends Fragment {
     }
 
     private void select(SkinItem item) {
+        SkinItem before = mSelected;
         mSelected = item;
         mSelectedTexture = null;
         mSelectedFrames = null;
-        mAdapter.notifyDataSetChanged();
+        // Two cards change their look: the one that was selected and the one that is now. A
+        // whole-list refresh bound every card again, and each of them lost its picture until the
+        // picture was drawn once more.
+        if (before != item) {
+            int oldPosition = mItems.indexOf(before);
+            int newPosition = mItems.indexOf(item);
+            if (oldPosition >= 0) mAdapter.notifyItemChanged(oldPosition);
+            if (newPosition >= 0) mAdapter.notifyItemChanged(newPosition);
+        }
         updatePreview();
     }
 
@@ -734,13 +757,20 @@ public class SkinLibraryFragment extends Fragment {
                     ICON_CACHE.cancelImage(mReceiver);
                     mReceiver = null;
                 }
-                mImage.setImageDrawable(null);
                 ViewGroup.LayoutParams params = mImage.getLayoutParams();
                 params.height = dp(SKIN_IMAGE_HEIGHT_DP);
                 mImage.setLayoutParams(params);
                 mName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
                 itemView.setSelected(item == mSelected);
                 WallpaperTheme.applyToViewTree(itemView, WallpaperTheme.current(itemView.getContext()));
+                String key = item.localFile != null
+                        ? "file:" + item.localFile.getAbsolutePath() : item.getCacheTag();
+                Bitmap kept = key == null ? null : mCardImages.get(key);
+                if (kept != null && !kept.isRecycled()) {
+                    mImage.setImageBitmap(kept);
+                    return;
+                }
+                mImage.setImageDrawable(null);
                 if (item.localFile != null) {
                     final Object tag = new Object();
                     mImage.setTag(tag);
@@ -749,13 +779,14 @@ public class SkinLibraryFragment extends Fragment {
                         try {
                             Bitmap texture = BitmapFactory.decodeFile(item.localFile.getAbsolutePath());
                             if (texture != null) {
-                                preview = SkinRenderer3D.render(texture, dp(SKIN_IMAGE_HEIGHT_DP * 3));
+                                preview = SkinRenderer3D.render(texture, dp(SKIN_IMAGE_HEIGHT_DP));
                                 texture.recycle();
                             }
                         } catch (RuntimeException e) {
                             e.printStackTrace();
                         }
                         final Bitmap result = preview;
+                        if (result != null) mCardImages.put(key, result);
                         Tools.runOnUiThread(() -> {
                             if (result != null && mImage.getTag() == tag) mImage.setImageBitmap(result);
                         });
@@ -767,7 +798,7 @@ public class SkinLibraryFragment extends Fragment {
                 } else if (item.textureUrls != null) {
                     final Object tag = new Object();
                     mImage.setTag(tag);
-                    final int height = dp(SKIN_IMAGE_HEIGHT_DP * 3);
+                    final int height = dp(SKIN_IMAGE_HEIGHT_DP);
                     NemesisApplication.sExecutorService.execute(() -> {
                         // Skins are tiny 64x64 files: render them locally in 3D instead of
                         // showing the site's blurry render.
@@ -787,11 +818,9 @@ public class SkinLibraryFragment extends Fragment {
                             }
                         }
                         final Bitmap resultBitmap = rendered;
+                        if (resultBitmap != null) mCardImages.put(key, resultBitmap);
                         Tools.runOnUiThread(() -> {
-                            if (mImage.getTag() != tag) {
-                                if (resultBitmap != null) resultBitmap.recycle();
-                                return;
-                            }
+                            if (mImage.getTag() != tag) return;
                             if (resultBitmap != null) {
                                 mImage.setImageBitmap(resultBitmap);
                             } else if (mReceiver == null && item.previewUrl != null) {
@@ -818,23 +847,28 @@ public class SkinLibraryFragment extends Fragment {
                 final Object tag = new Object();
                 mImage.setTag(tag);
                 final int height = dp(SKIN_IMAGE_HEIGHT_DP);
+                String key = item.localFile != null
+                        ? "file:" + item.localFile.getAbsolutePath() : item.getCacheTag();
+                Bitmap kept = key == null ? null : mCardImages.get(key);
+                if (kept != null && !kept.isRecycled()) {
+                    mImage.setImageBitmap(kept);
+                    return;
+                }
                 NemesisApplication.sExecutorService.execute(() -> {
                     Bitmap rendered = null;
                     try {
                         Bitmap texture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                         if (texture != null) {
-                            rendered = SkinRenderer3D.render(texture, height * 3);
+                            rendered = SkinRenderer3D.render(texture, height);
                             texture.recycle();
                         }
                     } catch (RuntimeException e) {
                         e.printStackTrace();
                     }
                     final Bitmap still = rendered;
+                    if (still != null) mCardImages.put(key, still);
                     Tools.runOnUiThread(() -> {
-                        if (mImage.getTag() != tag) {
-                            if (still != null) still.recycle();
-                            return;
-                        }
+                        if (mImage.getTag() != tag) return;
                         if (still != null) mImage.setImageBitmap(still);
                         else mImage.setImageResource(R.drawable.ic_nav_skins);
                     });
