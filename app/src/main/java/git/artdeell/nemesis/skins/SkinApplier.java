@@ -95,7 +95,7 @@ public class SkinApplier {
                     post(callback, false, R.string.skins_no_account, null);
                     return;
                 }
-                byte[] texture = capeTexture(png);
+                byte[] texture = png;
                 File directory = new File(Tools.DIR_DATA, "skins");
                 FileUtils.ensureDirectory(directory);
                 File stored = new File(directory, account.getStorageKey() + "_cape.png");
@@ -147,32 +147,6 @@ public class SkinApplier {
     public static File capeFile(Account account) {
         return account == null ? null
                 : new File(new File(Tools.DIR_DATA, "skins"), account.getStorageKey() + "_cape.png");
-    }
-
-    /**
-     * The game plays a cape as a single texture in the usual 64x32 layout (its multiples keep the
-     * layout too). Cape files are sometimes animated sprite sheets — frames stacked one under the
-     * other — and a stacked file is not a valid cape: stacked ghost frames stretched over the cape
-     * UVs. The first frame of a sheet is a proper cape texture, so that is what is stored.
-     */
-    private static byte[] capeTexture(byte[] png) {
-        if (png == null) return null;
-        SkinTexture.Frames frames = SkinTexture.decode(png);
-        if (frames == null || frames.bitmaps.length == 0) return png;
-        if (frames.bitmaps.length == 1) {
-            frames.bitmaps[0].recycle();
-            return png;
-        }
-        Bitmap first = frames.bitmaps[0];
-        try {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            first.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
-            return outputStream.toByteArray();
-        } finally {
-            for (Bitmap frame : frames.bitmaps) {
-                if (frame != null && !frame.isRecycled()) frame.recycle();
-            }
-        }
     }
 
     private static void post(Callback callback, boolean success, int message, String accountName) {
@@ -355,16 +329,8 @@ public class SkinApplier {
             if (account == null) return;
             File stored = capeFile(account);
             if (stored.isFile()) {
-                byte[] raw = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
-                byte[] bytes = capeTexture(raw);
-                if (!java.util.Arrays.equals(raw, bytes)) {
-                    try {
-                        org.apache.commons.io.FileUtils.writeByteArrayToFile(stored, bytes);
-                    } catch (Throwable ignored) {
-                        // the normalized bytes are still forwarded below
-                    }
-                }
-                syncCapeBytesToRust(context, bytes);
+                syncCapeBytesToRust(context,
+                        org.apache.commons.io.FileUtils.readFileToByteArray(stored));
                 return;
             }
             for (File dir : rustPlayerDirs(context)) {

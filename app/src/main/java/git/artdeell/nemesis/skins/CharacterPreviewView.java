@@ -31,9 +31,9 @@ public final class CharacterPreviewView extends View {
     private static final float IDLE_TURN = 0.45f;
     /** After this long without a touch the figure turns on its own again. */
     private static final long IDLE_DELAY_MS = 2600L;
-    /** The height the figure is rendered at, in pixels: enough for the detail, little enough to
-     *  be quick on a slow phone. */
-    private static final int RENDER_HEIGHT_DP = 300;
+    /** The tallest the figure is rendered, in pixels: enough for the detail, little enough to be
+     *  quick on a slow phone. */
+    private static final int MAX_RENDER_HEIGHT_DP = 240;
 
     private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final RectF mDestination = new RectF();
@@ -156,7 +156,7 @@ public final class CharacterPreviewView extends View {
         if (skin == null || skin.isRecycled() || getWidth() <= 0 || getHeight() <= 0) return;
         final Bitmap cape = mCape;
         final float yaw = mYaw;
-        final int height = Math.max(64, dp(RENDER_HEIGHT_DP));
+        final int height = Math.max(96, Math.min(getHeight(), dp(MAX_RENDER_HEIGHT_DP)));
         final int wanted = mWanted.incrementAndGet();
         if (mRendering) return;
         mRendering = true;
