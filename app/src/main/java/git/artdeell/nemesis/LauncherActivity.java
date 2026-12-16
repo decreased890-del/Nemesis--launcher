@@ -671,19 +671,29 @@ public class LauncherActivity extends BaseActivity {
         }
     }
 
+    /**
+     * Bind a sidebar destination. The sidebar is a separate layout per orientation; a destination
+     * that the inflated layout variant does not contain is skipped instead of crashing the
+     * launcher on start.
+     */
+    private void bindNav(int id, View.OnClickListener listener) {
+        View view = findViewById(id);
+        if(view != null) view.setOnClickListener(listener);
+    }
+
     /** Sidebar shortcuts. The sidebar is persistent while the content swaps. */
     private void bindNavRail(){
-        findViewById(R.id.nav_home_button).setOnClickListener(v -> Tools.backToMainMenu(this));
-        findViewById(R.id.nav_discover_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_home_button, v -> Tools.backToMainMenu(this));
+        bindNav(R.id.nav_discover_button, v -> {
             if(isBrowsing(true)) return;
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
-        findViewById(R.id.nav_instances_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_instances_button, v -> {
             if (RustClientManager.isRustMode(this)) return;
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
-        findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_worlds_button, v -> {
             if (RustClientManager.isRustMode(this)) {
                 showDirectoryChooser();
                 return;
@@ -692,29 +702,29 @@ public class LauncherActivity extends BaseActivity {
             args.putInt(InstanceManageFragment.ARG_SECTION, InstanceManageFragment.SECTION_WORLDS);
             swapNavFragment(InstanceManageFragment.class, InstanceManageFragment.TAG, args);
         });
-        findViewById(R.id.nav_booster_button).setOnClickListener(v ->
+        bindNav(R.id.nav_booster_button, v ->
                 openSettingsTab(LauncherPreferenceFragment.TAB_GAME_BOOSTER));
-        findViewById(R.id.nav_skins_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_skins_button, v -> {
             if(getCurrentFragment() instanceof SkinLibraryFragment) return;
             swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
         });
-        findViewById(R.id.nav_inventory_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_inventory_button, v -> {
             if(getCurrentFragment() instanceof InventoryFragment) return;
             swapNavFragment(InventoryFragment.class, InventoryFragment.TAG, null);
         });
-        findViewById(R.id.nav_controls_button).setOnClickListener(v ->
+        bindNav(R.id.nav_controls_button, v ->
                 openSettingsTab(RustClientManager.isRustMode(this)
                         ? LauncherPreferenceFragment.TAB_RUST_CONTROLS
                         : LauncherPreferenceFragment.TAB_JAVA_CONTROLS));
-        findViewById(R.id.nav_backgrounds_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_backgrounds_button, v -> {
             if(getCurrentFragment() instanceof BackgroundsFragment) return;
             swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
         });
-        findViewById(R.id.nav_rust_core_button).setOnClickListener(v ->
+        bindNav(R.id.nav_rust_core_button, v ->
                 openSettingsTab(LauncherPreferenceFragment.TAB_RUST_LAUNCHER));
-        findViewById(R.id.nav_storage_button).setOnClickListener(v ->
+        bindNav(R.id.nav_storage_button, v ->
                 openSettingsTab(LauncherPreferenceFragment.TAB_STORAGE));
-        findViewById(R.id.nav_logs_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_logs_button, v -> {
             if (RustClientManager.isRustMode(this)) {
                 openSettingsTab(LauncherPreferenceFragment.TAB_RUST_DIAGNOSTICS);
             } else {
@@ -723,7 +733,7 @@ public class LauncherActivity extends BaseActivity {
                 swapNavFragment(InstanceManageFragment.class, InstanceManageFragment.TAG, args);
             }
         });
-        findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
+        bindNav(R.id.nav_settings_button, mSettingsNavListener);
     }
 
     private void openSettingsTab(int tabIndex) {
