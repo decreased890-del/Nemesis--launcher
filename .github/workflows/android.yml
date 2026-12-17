@@ -209,13 +209,20 @@ jobs:
             gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" || true
           done
 
+      # Pinned to LTW run 49023392262 (fix/converter @ b8503f850, 2026-12-12): the PBO and
+      # texture-format fixes this build carries are required by Minecraft 26.4 on LTW, and they
+      # only exist on that branch so far - LTW master (2026-12-06) crashes 26.4 in-game.
+      # Without the pin this step grabs the newest successful run on ANY branch, so a later
+      # master-only run would silently regress every build back to the broken library.
+      # Re-pin (or drop the pin) once upstream merges fix/converter into master; note the
+      # artifact itself expires ~90 days after 2026-12-12.
       - name: Get LTW
         uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
         with:
           repo: MojoLauncher/LTW
           workflow: android.yml
           workflow_conclusion: success
+          run_id: 49023392262
           name: output-aar
           path: app/libs
 
