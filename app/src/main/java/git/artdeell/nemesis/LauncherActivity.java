@@ -14,6 +14,7 @@ import android.system.Os;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -50,6 +51,7 @@ import git.artdeell.nemesis.fragments.GamepadMapperFragment;
 import git.artdeell.nemesis.fragments.InstanceEditorFragment;
 import git.artdeell.nemesis.fragments.InstanceListFragment;
 import git.artdeell.nemesis.fragments.InstanceManageFragment;
+import git.artdeell.nemesis.fragments.InventoryFragment;
 import git.artdeell.nemesis.fragments.MainMenuFragment;
 import git.artdeell.nemesis.fragments.RustContentFragment;
 import git.artdeell.nemesis.fragments.InstallTargetFragment;
@@ -94,7 +96,7 @@ public class LauncherActivity extends BaseActivity {
     private static final int[] NAV_BUTTON_IDS = {
             R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_instances_button,
             R.id.nav_worlds_button, R.id.nav_booster_button, R.id.nav_skins_button,
-            R.id.nav_controls_button, R.id.nav_backgrounds_button, R.id.nav_rust_core_button,
+            R.id.nav_inventory_button, R.id.nav_controls_button, R.id.nav_backgrounds_button, R.id.nav_rust_core_button,
             R.id.nav_storage_button, R.id.nav_logs_button, R.id.nav_settings_button
     };
 
@@ -472,6 +474,12 @@ public class LauncherActivity extends BaseActivity {
             registerReceiver(mUiPrefReceiver, uiPrefFilter);
         }
         mBackgroundReceiverRegistered = true;
+        // The window was stopped: the preparation reported to nobody while it was.
+        RustClientManager.prepareObserved();
+        String failure = RustClientManager.takePrepareFailure();
+        if (failure != null) {
+            showRustPrepareFailure(failure);
+        }
     }
 
     @Override
@@ -663,19 +671,29 @@ public class LauncherActivity extends BaseActivity {
         }
     }
 
+    /**
+     * Bind a sidebar destination. The sidebar is a separate layout per orientation; a destination
+     * that the inflated layout variant does not contain is skipped instead of crashing the
+     * launcher on start.
+     */
+    private void bindNav(int id, View.OnClickListener listener) {
+        View view = findViewById(id);
+        if(view != null) view.setOnClickListener(listener);
+    }
+
     /** Sidebar shortcuts. The sidebar is persistent while the content swaps. */
     private void bindNavRail(){
-        findViewById(R.id.nav_home_button).setOnClickListener(v -> Tools.backToMainMenu(this));
-        findViewById(R.id.nav_discover_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_home_button, v -> Tools.backToMainMenu(this));
+        bindNav(R.id.nav_discover_button, v -> {
             if(isBrowsing(true)) return;
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
-        findViewById(R.id.nav_instances_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_instances_button, v -> {
             if (RustClientManager.isRustMode(this)) return;
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
-        findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_worlds_button, v -> {
             if (RustClientManager.isRustMode(this)) {
                 showDirectoryChooser();
                 return;
@@ -684,25 +702,29 @@ public class LauncherActivity extends BaseActivity {
             args.putInt(InstanceManageFragment.ARG_SECTION, InstanceManageFragment.SECTION_WORLDS);
             swapNavFragment(InstanceManageFragment.class, InstanceManageFragment.TAG, args);
         });
-        findViewById(R.id.nav_booster_button).setOnClickListener(v ->
+        bindNav(R.id.nav_booster_button, v ->
                 openSettingsTab(LauncherPreferenceFragment.TAB_GAME_BOOSTER));
-        findViewById(R.id.nav_skins_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_skins_button, v -> {
             if(getCurrentFragment() instanceof SkinLibraryFragment) return;
             swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
         });
-        findViewById(R.id.nav_controls_button).setOnClickListener(v ->
+        bindNav(R.id.nav_inventory_button, v -> {
+            if(getCurrentFragment() instanceof InventoryFragment) return;
+            swapNavFragment(InventoryFragment.class, InventoryFragment.TAG, null);
+        });
+        bindNav(R.id.nav_controls_button, v ->
                 openSettingsTab(RustClientManager.isRustMode(this)
                         ? LauncherPreferenceFragment.TAB_RUST_CONTROLS
                         : LauncherPreferenceFragment.TAB_JAVA_CONTROLS));
-        findViewById(R.id.nav_backgrounds_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_backgrounds_button, v -> {
             if(getCurrentFragment() instanceof BackgroundsFragment) return;
             swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
         });
-        findViewById(R.id.nav_rust_core_button).setOnClickListener(v ->
+        bindNav(R.id.nav_rust_core_button, v ->
                 openSettingsTab(LauncherPreferenceFragment.TAB_RUST_LAUNCHER));
-        findViewById(R.id.nav_storage_button).setOnClickListener(v ->
+        bindNav(R.id.nav_storage_button, v ->
                 openSettingsTab(LauncherPreferenceFragment.TAB_STORAGE));
-        findViewById(R.id.nav_logs_button).setOnClickListener(v -> {
+        bindNav(R.id.nav_logs_button, v -> {
             if (RustClientManager.isRustMode(this)) {
                 openSettingsTab(LauncherPreferenceFragment.TAB_RUST_DIAGNOSTICS);
             } else {
@@ -711,7 +733,7 @@ public class LauncherActivity extends BaseActivity {
                 swapNavFragment(InstanceManageFragment.class, InstanceManageFragment.TAG, args);
             }
         });
-        findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
+        bindNav(R.id.nav_settings_button, mSettingsNavListener);
     }
 
     private void openSettingsTab(int tabIndex) {
@@ -904,8 +926,9 @@ public class LauncherActivity extends BaseActivity {
                         msg != null && !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
             } else {
                 ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
-                if ("failed".equals(stage) && msg != null && !msg.isEmpty()) {
-                    Toast.makeText(LauncherActivity.this, msg, Toast.LENGTH_LONG).show();
+                String failure = RustClientManager.takePrepareFailure();
+                if (failure != null) {
+                    showRustPrepareFailure(failure);
                 }
             }
             Fragment current = getCurrentFragment();
@@ -914,6 +937,40 @@ public class LauncherActivity extends BaseActivity {
             }
         }
     };
+
+    /**
+     * A Rust preparation's failure, whole. A toast cannot hold the reason, and the reason is
+     * what tells the player whether to free memory, wait or report the device.
+     */
+    private void showRustPrepareFailure(String reason) {
+        if (isFinishing() || isDestroyed()) return;
+        String message = git.artdeell.nemesis.rust.RustClientManager.describeFailure(this, reason);
+        TextView text = new TextView(this);
+        text.setText(message);
+        text.setTextIsSelectable(true);
+        text.setLineSpacing(0f, 1.15f);
+        int pad = dp(20);
+        text.setPadding(pad, dp(12), pad, dp(12));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(text);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.rust_prepare_failed_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.rust_prepare_retry, (dialog, which) ->
+                        git.artdeell.nemesis.rust.RustClientManager.startBackgroundPrepare(this))
+                .setNegativeButton(R.string.rust_prepare_copy, (dialog, which) -> {
+                    android.content.ClipboardManager clipboard =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                getString(R.string.rust_prepare_failed_title), message));
+                        Toast.makeText(this, R.string.rust_prepare_copied, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNeutralButton(R.string.rust_prepare_diagnostics, (dialog, which) ->
+                        git.artdeell.nemesis.rust.RustClientManager.openDiagnostics(this))
+                .show();
+    }
 
     private void syncRustPrepareProgress() {
         if (RustClientManager.isPreparing()) {
@@ -945,6 +1002,7 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof ModpackVersionsFragment || fragment instanceof ModVersionListFragment)
             return R.drawable.bg_discover;
         if(fragment instanceof SkinLibraryFragment) return R.drawable.bg_instances;
+        if(fragment instanceof InventoryFragment) return R.drawable.bg_instances;
         if(fragment instanceof RustContentFragment || fragment instanceof InstallTargetFragment)
             return R.drawable.bg_instances;
         return R.drawable.bg_settings;
@@ -976,6 +1034,8 @@ public class LauncherActivity extends BaseActivity {
             activeId = R.id.nav_discover_button;
         } else if(fragment instanceof SkinLibraryFragment) {
             activeId = R.id.nav_skins_button;
+        } else if(fragment instanceof InventoryFragment) {
+            activeId = R.id.nav_inventory_button;
         } else if(fragment instanceof BackgroundsFragment) {
             activeId = R.id.nav_backgrounds_button;
         }

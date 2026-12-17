@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The chosen answer's mark: the same ring as ic_overlay_dot_off, filled. One size for both, so
+     choosing an answer moves nothing but the fill. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="12dp"
-    android:height="12dp"
-    android:viewportWidth="12"
-    android:viewportHeight="12">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M6,1 A5,5 0 1,1 5.99,1 Z" />
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2 A10,10 0 1,0 22,12 A10,10 0 0,0 12,2 Z" />
 </vector>

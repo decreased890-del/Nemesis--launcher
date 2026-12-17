@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import git.artdeell.nemesis.utils.FileUtils;
 
 /**
  * Reads and writes Starling/Rust's native configuration files ({@code android-launcher.json},
@@ -39,16 +38,36 @@ public final class RustConfigStore {
 
     private List<File> roots() {
         List<File> list = new ArrayList<>(2);
-        File priv = mContext.getFilesDir();
-        if (priv != null) list.add(priv);
-        File shared = RustClientManager.sharedRustFolder(mContext);
-        if (shared != null && !shared.equals(priv)) list.add(shared);
+        // The game's own folder first: a setting is read from where the game keeps it, so the
+        // pages show the game's settings and not an older copy's.
+        File primary = primaryRoot();
+        list.add(primary);
+        File other = primary.equals(mContext.getFilesDir()) ? adoptedSharedFolder() : mContext.getFilesDir();
+        if (other != null && !other.equals(primary)) list.add(other);
         return list;
     }
 
     private File primaryRoot() {
-        File shared = RustClientManager.sharedRustFolder(mContext);
+        File shared = adoptedSharedFolder();
         return shared != null ? shared : mContext.getFilesDir();
+    }
+
+    /**
+     * The shared folder, but only once the game plays in it. The engine moves the player's files
+     * there at a start and adopts the folder from then on: it takes shared storage for the game
+     * folder as soon as that folder holds {@code options.txt} (android.rs {@code game_folder}).
+     * A setting written there by the launcher before the move made the folder look adopted with
+     * none of the player's files in it, so the next start opened an empty game folder — no worlds,
+     * no settings, default controls, as if the game had just been installed. Writing here waits
+     * for the move; until then the app's own files are the game folder.
+     */
+    private File adoptedSharedFolder() {
+        File shared = RustClientManager.sharedRustFolder(mContext);
+        if (shared == null) return null;
+        File own = mContext.getFilesDir();
+        boolean adopted = new File(shared, "options.txt").isFile()
+                || !new File(own, "options.txt").isFile();
+        return adopted ? shared : null;
     }
 
     public File activeGameDir() {
@@ -328,40 +347,6 @@ public final class RustConfigStore {
         writeLauncherJson(o -> o.put("keypad_controls", v));
     }
 
-    public boolean isWavyCapesEnabled() {
-        return readLauncherJson().optBoolean("wavy_capes", true);
-    }
-
-    public void setWavyCapesEnabled(boolean v) {
-        writeLauncherJson(o -> o.put("wavy_capes", v));
-        syncWavyCapesFlag(mContext, v);
-    }
-
-    public static void syncWavyCapesFlag(Context context, boolean enabled) {
-        byte[] val = (enabled ? "true" : "false").getBytes(StandardCharsets.UTF_8);
-        try {
-            File priv = context.getFilesDir();
-            FileUtils.ensureDirectory(priv);
-            writeBytesAtomic(new File(priv, "nemesis-wavy-capes.txt"), val);
-            File starling = new File(priv, "starling");
-            if (starling.exists() || starling.mkdirs()) {
-                writeBytesAtomic(new File(starling, "nemesis-wavy-capes.txt"), val);
-            }
-            File shared = RustClientManager.sharedRustFolder(context);
-            if (shared != null && (shared.exists() || shared.mkdirs())) {
-                writeBytesAtomic(new File(shared, "nemesis-wavy-capes.txt"), val);
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void writeBytesAtomic(File target, byte[] data) throws IOException {
-        File tmp = new File(target.getParentFile(), target.getName() + ".part");
-        try (FileOutputStream fos = new FileOutputStream(tmp)) {
-            fos.write(data);
-        }
-        //noinspection ResultOfMethodCallIgnored
-        tmp.renameTo(target);
-    }
 
     // ---- options.txt & nemesis-graphics.txt ----
 

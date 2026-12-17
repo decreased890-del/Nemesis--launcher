@@ -3,6 +3,7 @@ package git.artdeell.nemesis.overlay;
 import android.app.Activity;
 import android.content.Intent;
 import android.view.View;
+import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +23,15 @@ public interface InGameOverlayHost {
     /** The view that renders the game (SurfaceView/TextureView), used for screenshots. */
     @Nullable View captureSurfaceView();
 
+    /**
+     * The window the game renders into, when it is not this menu's own. The Rust edition's menu
+     * is a screen of its own, so a screenshot reads the game's window behind it; the Java
+     * edition's menu shares the game's window, so it has none to offer.
+     */
+    @Nullable default Window captureWindow() {
+        return null;
+    }
+
     /** True on Java, where the control buttons are separate Java views above the game surface. */
     boolean hasJavaHud();
 
@@ -35,7 +45,7 @@ public interface InGameOverlayHost {
      */
     @Nullable String applyAllScreens(boolean enabled);
 
-    /** Directory recordings are written into ({@code recording/} inside the game directory). */
+    /** Where recordings go: one {@code recordings} folder, split by edition. */
     @NonNull File recordingDirectory();
 
     /** The recorder component for this edition's process ({@code :game} / {@code :rustgame}). */
@@ -57,4 +67,12 @@ public interface InGameOverlayHost {
      * over. Java editions keep the historical decor-view path ({@code false}).
      */
     boolean useFloatingWindow();
+
+    /**
+     * Whether the panel is the Rust edition's: its pages carry the settings that only the Rust
+     * game has. Follows the window by default, so the Java edition keeps its own layout.
+     */
+    default boolean useRustLayout() {
+        return useFloatingWindow();
+    }
 }

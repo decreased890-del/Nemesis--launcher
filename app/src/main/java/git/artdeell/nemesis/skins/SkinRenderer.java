@@ -2,7 +2,7 @@ package git.artdeell.nemesis.skins;
 
 import android.graphics.Bitmap;
 
-/** Validity probes and the slim-model detector for skin and cape textures. */
+/** Validity probes and the slim-model detector for skin textures. */
 public class SkinRenderer {
 
     /** @return true when the bitmap has the size of a Minecraft skin (64x64, 64x32 or a multiple of them) */
@@ -12,12 +12,7 @@ public class SkinRenderer {
         return width > 0 && width % 64 == 0 && (height == width || height == width / 2);
     }
 
-    /** @return true when the bitmap has the size of a Minecraft cape (64x32 or a multiple of it) */
-    public static boolean isValidCape(Bitmap bitmap) {
-        if (bitmap == null) return false;
-        int width = bitmap.getWidth(), height = bitmap.getHeight();
-        return width > 0 && width % 64 == 0 && height == width / 2;
-    }
+
 
     /** @return true when the texture uses the slim (Alex) arm model */
     public static boolean isSlim(Bitmap texture) {

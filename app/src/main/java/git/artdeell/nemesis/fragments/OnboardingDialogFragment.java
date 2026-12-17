@@ -123,13 +123,13 @@ public class OnboardingDialogFragment extends DialogFragment {
                 + "• Account Credentials: Microsoft tokens, Ely.by session tokens, and offline usernames "
                 + "are stored in private app storage and synced securely to the built-in Rust Engine.\n"
                 + "• Network Requests: The launcher only contacts official Mojang/Microsoft, Ely.by, "
-                + "Modrinth, CurseForge, KLauncher skins/capes, and GitHub endpoints when you browse or sign in.\n"
+                + "Modrinth, CurseForge, KLauncher skins, and GitHub endpoints when you browse or sign in.\n"
                 + "• Diagnostics & Logs: Crash reports and latest.log remain on your device unless you explicitly choose to share them."));
 
         view.findViewById(R.id.onboarding_read_terms).setOnClickListener(v -> showPolicy(
                 getString(R.string.onboarding_terms_title),
                 "By using Nemesis Launcher, you agree to the following terms:\n\n"
-                + "• Third-Party Content: Mods, resource packs, shaders, skins, and capes fetched via Discover "
+                + "• Third-Party Content: Mods, resource packs, shaders, and skins fetched via Discover "
                 + "or Skin Library remain the property and responsibility of their respective creators and platforms.\n"
                 + "• Game Ownership & Licenses: You are responsible for complying with the Minecraft EULA and "
                 + "applicable server rules when connecting to multiplayer servers.\n"
@@ -141,7 +141,7 @@ public class OnboardingDialogFragment extends DialogFragment {
                 "Multiplayer & Skin Services Information:\n\n"
                 + "• Online Servers: Licensed servers verify your Microsoft/Mojang session. Ely.by servers "
                 + "use Ely.by authentication and skin systems.\n"
-                + "• Skins & Capes: Custom skins and animated capes applied from the Skin Library can be "
+                + "• Skins: Custom skins applied from the Skin Library can be "
                 + "pushed to Microsoft or Ely.by profiles, or previewed locally in offline mode.\n"
                 + "• Community Safety: Always verify server addresses and modpacks before joining public servers."));
 

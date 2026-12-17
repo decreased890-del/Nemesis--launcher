@@ -16,8 +16,10 @@ import android.graphics.PixelFormat;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.app.AlertDialog;
 import android.widget.SeekBar;
@@ -101,6 +103,12 @@ public final class InGameOverlay {
     /** True once the overlay window was added through the WindowManager (Rust/NativeActivity path). */
     private boolean floatingWindow;
 
+    /** Asked to close the menu; the activity that is only the menu finishes then. */
+    private Runnable closeListener;
+
+    /** True when this overlay is a screen of its own: no floating button, the panel is the menu. */
+    private boolean menuOnly;
+
     /**
      * True while the overlay is a window of its own, sized to what it shows. Such a window is
      * touchable only where it is: the rest of the screen belongs to the game, so the overlay is
@@ -146,7 +154,7 @@ public final class InGameOverlay {
         // Two editions, two ways in. The Rust edition gets the Minecraft EXTRA OPTIONS button;
         // the Java edition keeps the floating button it has always had, untouched.
         root = (FrameLayout) LayoutInflater.from(activity).inflate(
-                host.useFloatingWindow() ? R.layout.view_in_game_overlay_rust
+                host.useRustLayout() ? R.layout.view_in_game_overlay_rust
                         : R.layout.view_in_game_overlay,
                 null, false);
         if (host.useFloatingWindow() && !Settings.canDrawOverlays(activity)) {
@@ -193,10 +201,16 @@ public final class InGameOverlay {
                     if (root != null && root.getParent() == parent) root.bringToFront();
                 }
             });
-            recordAttach("the game's own window");
+            recordAttach("the menu's own window");
         }
 
         bindViews();
+        if (host.useRustLayout()) {
+            // The Rust edition's menu has no overlay to configure — the panel is the menu, and
+            // its own pages are the ones that apply — so the Overlay tab is not offered.
+            if (tabOverlay != null) tabOverlay.setVisibility(View.GONE);
+            selectTab(true);
+        }
         loadPrefs();
         wire();
         applyOpacity(opacityPercent());
@@ -473,7 +487,7 @@ public final class InGameOverlay {
 
     private void updateFabVisibility() {
         if (fab == null) return;
-        boolean hidden = sessionFabHidden || hideButtonForGame();
+        boolean hidden = menuOnly || sessionFabHidden || hideButtonForGame();
         fab.setVisibility(hidden ? View.GONE : View.VISIBLE);
     }
 
@@ -689,7 +703,8 @@ public final class InGameOverlay {
     }
 
     private void restorePositions() {
-        if (root == null || windowOverlay) return;
+        // A menu that is a screen of its own is laid out by its window, not dragged there.
+        if (root == null || windowOverlay || menuOnly) return;
         applyPos(fab, PREF_FAB_X, PREF_FAB_Y);
         applyPos(panel, PREF_PANEL_X, PREF_PANEL_Y);
     }
@@ -822,6 +837,18 @@ public final class InGameOverlay {
     private void closePanel() {
         panel.setVisibility(View.GONE);
         isOpen = false;
+        if (closeListener != null) closeListener.run();
+    }
+
+    /** The menu as its own screen: no floating button, the panel up from the start. */
+    public void showPanelOnly() {
+        menuOnly = true;
+        if (fab != null) fab.setVisibility(View.GONE);
+        openPanel();
+    }
+
+    public void setCloseListener(@Nullable Runnable listener) {
+        closeListener = listener;
     }
 
     // ---------------------------------------------------------------- preferences
@@ -895,12 +922,36 @@ public final class InGameOverlay {
     }
 
     private void refreshCaptureMode() {
-        View withDot = root.findViewById(R.id.overlay_capture_with_dot);
-        View withoutDot = root.findViewById(R.id.overlay_capture_without_dot);
-        withDot.setAlpha(captureWith ? 1.0f : 0.25f);
-        withoutDot.setAlpha(!captureWith ? 1.0f : 0.25f);
-        root.findViewById(R.id.overlay_capture_with).setSelected(captureWith);
-        root.findViewById(R.id.overlay_capture_without).setSelected(!captureWith);
+        boolean with = captureWith;
+        root.findViewById(R.id.overlay_capture_with).setSelected(with);
+        root.findViewById(R.id.overlay_capture_without).setSelected(!with);
+        // One mark for both answers: the chosen row carries the filled dot, the other the hollow
+        // ring, and the change is animated. Both rows used to keep their own mark and only fade,
+        // so choosing "without controls" left a white dot on "with" and changed nothing a glance
+        // could see.
+        markChoice((ImageView) root.findViewById(R.id.overlay_capture_with_dot), with);
+        markChoice((ImageView) root.findViewById(R.id.overlay_capture_without_dot), !with);
+    }
+
+    /** The chosen answer's mark settles in, the other's empties out; 180 ms, the panel's own pace. */
+    private static void markChoice(ImageView dot, boolean chosen) {
+        int mark = chosen ? R.drawable.ic_overlay_dot : R.drawable.ic_overlay_dot_off;
+        boolean changed = !(dot.getTag() instanceof Integer) || (Integer) dot.getTag() != mark;
+        if (changed) {
+            dot.setTag(mark);
+            dot.setImageResource(mark);
+        }
+        dot.animate().cancel();
+        if (chosen) {
+            if (changed) {
+                dot.setAlpha(0.2f);
+                dot.setScaleX(0.7f);
+                dot.setScaleY(0.7f);
+            }
+            dot.animate().alpha(1.0f).scaleX(1.0f).scaleY(1.0f).setDuration(180L).start();
+        } else {
+            dot.animate().alpha(0.45f).scaleX(0.85f).scaleY(0.85f).setDuration(180L).start();
+        }
     }
 
     private void refreshQuickSettings() {
@@ -1026,6 +1077,20 @@ public final class InGameOverlay {
 
     private void takeScreenshot() {
         Activity activity = host.activity();
+        Window gameWindow = host.captureWindow();
+        if (gameWindow != null) {
+            // The Rust edition's menu is a screen of its own: the game's window is behind it and
+            // holds the frame to save. This menu's window holds only the panel.
+            ScreenshotSaver.captureWindowAndSave(activity, gameWindow, new ScreenshotSaver.Callback() {
+                @Override public void onSaved(String displayPath) {
+                    toast(activity.getString(R.string.overlay_screenshot_saved));
+                }
+                @Override public void onError(String message) {
+                    toast(activity.getString(R.string.overlay_screenshot_failed));
+                }
+            });
+            return;
+        }
         ScreenshotSaver.captureAndSave(activity, host.captureSurfaceView(), new ScreenshotSaver.Callback() {
             @Override public void onSaved(String displayPath) {
                 toast(activity.getString(R.string.overlay_screenshot_saved));

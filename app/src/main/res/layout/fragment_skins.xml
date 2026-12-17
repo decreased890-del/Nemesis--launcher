@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Skin library: Skins / Capes tabs, search, sort chips, card grid and the preview panel. -->
+<!-- Skin library: search, sort chips, card grid and the preview panel. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -9,36 +9,6 @@
     android:paddingTop="18dp"
     android:paddingEnd="@dimen/launcher_content_margin">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/skins_tab_skins"
-            style="@style/Nemesis.Ui.Chip"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_tab_pill"
-            android:paddingStart="22dp"
-            android:paddingEnd="22dp"
-            android:text="@string/ui_tab_skins"
-            android:textColor="@color/ui_tab_text_soft"
-            android:textSize="10.5sp" />
-
-        <TextView
-            android:id="@+id/skins_tab_capes"
-            style="@style/Nemesis.Ui.Chip"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:background="@drawable/bg_tab_pill"
-            android:paddingStart="22dp"
-            android:paddingEnd="22dp"
-            android:text="@string/ui_tab_capes"
-            android:textColor="@color/ui_tab_text_soft"
-            android:textSize="10.5sp" />
-    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -108,81 +78,6 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Capes: which libraries the grid searches. Skins hide this row. -->
-    <HorizontalScrollView
-        android:id="@+id/skins_source_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:scrollbars="none"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/skins_source_all"
-                style="@style/Nemesis.Ui.Chip"
-                android:layout_height="26dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_source_pill"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/capes_source_all"
-                android:textColor="@color/ui_text"
-                android:textSize="9.5sp" />
-
-            <TextView
-                android:id="@+id/skins_source_klauncher"
-                style="@style/Nemesis.Ui.Chip"
-                android:layout_height="26dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_source_pill"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/capes_source_klauncher"
-                android:textColor="@color/ui_text"
-                android:textSize="9.5sp" />
-
-            <TextView
-                android:id="@+id/skins_source_namemc"
-                style="@style/Nemesis.Ui.Chip"
-                android:layout_height="26dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_source_pill"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/capes_source_namemc"
-                android:textColor="@color/ui_text"
-                android:textSize="9.5sp" />
-
-            <TextView
-                android:id="@+id/skins_source_skinmc"
-                style="@style/Nemesis.Ui.Chip"
-                android:layout_height="26dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_source_pill"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/capes_source_skinmc"
-                android:textColor="@color/ui_text"
-                android:textSize="9.5sp" />
-
-            <TextView
-                android:id="@+id/skins_source_emilart"
-                style="@style/Nemesis.Ui.Chip"
-                android:layout_height="26dp"
-                android:background="@drawable/bg_source_pill"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/capes_source_emilart"
-                android:textColor="@color/ui_text"
-                android:textSize="9.5sp" />
-        </LinearLayout>
-    </HorizontalScrollView>
 
     <ProgressBar
         android:id="@+id/skins_progress"
@@ -255,26 +150,14 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="@string/capes_selected"
+                    android:text="@string/skins_selected"
                     android:textColor="@color/ui_text_secondary"
                     android:textSize="9sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/skins_preview_source"
-                    style="@style/Nemesis.Ui.Chip"
-                    android:layout_width="wrap_content"
-                    android:layout_height="18dp"
-                    android:background="@drawable/bg_tag_pill"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:textColor="@color/ui_text"
-                    android:textSize="8.5sp"
-                    android:visibility="gone"
-                    tools:text="NameMC" />
             </LinearLayout>
 
-            <git.artdeell.nemesis.skins.CapePreviewView
+            <ImageView
                 android:id="@+id/skins_preview_image"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -336,15 +219,6 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/skins_wavy_cape_switch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:checked="true"
-                android:text="@string/skins_wavy_cape"
-                android:textColor="@color/ui_text_secondary"
-                android:textSize="10sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/skins_apply"
@@ -366,18 +240,6 @@
                 android:textSize="10sp"
                 android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/skins_preview_footer"
-                style="@style/Nemesis.Ui.Meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="2"
-                android:textSize="8.5sp"
-                android:visibility="gone"
-                tools:text="NameMC · 64x32 · animated" />
 
             <TextView
                 android:id="@+id/skins_note"

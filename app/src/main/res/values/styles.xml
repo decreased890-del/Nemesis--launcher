@@ -39,6 +39,15 @@
 
     <style name="Nemesis.AppTheme" parent="Nemesis"/>
 
+    <!-- A screen that must not stop the activity behind it (the Rust game): translucent, so that
+         activity is only paused and keeps its surface, while this one still draws as usual. -->
+    <style name="Nemesis.Translucent" parent="Nemesis.AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/background_app</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+
     <style name="Nemesis.Dialog" parent="Theme.AppCompat.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog_panel</item>
         <item name="android:background">@drawable/bg_dialog_panel</item>

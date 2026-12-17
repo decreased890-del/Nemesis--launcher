@@ -762,6 +762,103 @@ def patch_direct_game_mode(root: Path) -> None:
     )
 
 
+def patch_touch_profile_live(root: Path) -> None:
+    """Nemesis: the touch profile is read again while the game runs.
+
+    "Show controls on all screens" (the launcher's in-game menu) edits the flags in the touch
+    profile where it lies, which is the only way to change them without rewriting a player's
+    Rust-native layout. The engine read that file once, at the start, so the switch only took
+    effect on the next launch — and the GoyControl pass that draws the custom buttons was held
+    back on the title screen, so the buttons could not appear on the screens the switch names.
+
+    Two changes: the profile's modification time is kept, and the controls take the file's
+    settings again when it changes; and the custom-button pass draws over the title screen as
+    well whenever the profile says the buttons are always visible — each button's own
+    visible-in-menu flag, which that same switch sets, still decides whether it shows.
+    """
+    mc = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
+
+    # 1. When the profile was last read, so a change can be told from the start's read.
+    replace_exact(
+        mc,
+        "    /// The options changed the touch settings since they were last written "
+        "(`mobile_options_apply`).\n"
+        "    touch_unsaved: bool,\n"
+        "}\n",
+        "    /// The options changed the touch settings since they were last written "
+        "(`mobile_options_apply`).\n"
+        "    touch_unsaved: bool,\n"
+        "    /// Nemesis: when the touch profile on disk was last read, so a change to it is "
+        "noticed.\n"
+        "    profile_modified: Option<std::time::SystemTime>,\n"
+        "}\n",
+    )
+    # The start's read: the file as it is now, not one change behind.
+    replace_exact(
+        mc,
+        "        self.client.mobile.controls.settings = self.client.settings.touch.clone();\n"
+        "        self.client.settings.touch.virtual_mouse_hidden = true;\n",
+        "        self.client.mobile.controls.settings = self.client.settings.touch.clone();\n"
+        "        self.client.mobile.profile_modified = std::fs::metadata(\"nemesis-touch.json\")\n"
+        "            .and_then(|meta| meta.modified())\n"
+        "            .ok();\n"
+        "        self.client.settings.touch.virtual_mouse_hidden = true;\n",
+    )
+
+    # 2. Each frame: the file changed, so the controls take its settings again.
+    replace_exact(
+        mc,
+        "        let tc = &mut self.client.mobile.controls;\n"
+        "        tc.auxiliary_only = self.client.settings.keypad.enabled;\n",
+        "        // Nemesis: the launcher's menu can change the touch profile while the game runs\n"
+        "        // (\"Show controls on all screens\", the layout editor). It is read again when\n"
+        "        // the file changes, so the controls follow it without a restart.\n"
+        "        if self.client.mobile.controls.editor.is_none() {\n"
+        "            let modified = std::fs::metadata(\"nemesis-touch.json\")\n"
+        "                .and_then(|meta| meta.modified())\n"
+        "                .ok();\n"
+        "            if modified.is_some() && modified != self.client.mobile.profile_modified {\n"
+        "                self.client.mobile.profile_modified = modified;\n"
+        "                let fresh = sunrise_client::android_controls::Settings::load();\n"
+        "                self.client.mobile.controls.settings = fresh.clone();\n"
+        "                self.client.settings.touch = fresh;\n"
+        "                self.client\n"
+        "                    .mobile\n"
+        "                    .ui\n"
+        "                    .refresh_presets_cache(\n"
+        "                        self.client.mobile.controls.settings.control_style,\n"
+        "                    );\n"
+        "            }\n"
+        "        }\n"
+        "        let tc = &mut self.client.mobile.controls;\n"
+        "        tc.auxiliary_only = self.client.settings.keypad.enabled;\n",
+    )
+
+    # 3. The custom buttons draw over the title screen too: the pass was held back there, so
+    #    "Show controls on all screens" could not reach the one screen it names first. Each
+    #    button's own visible-in-menu flag decides whether it shows, so nothing appears for a
+    #    player who left that switch alone.
+    replace_exact(
+        mc,
+        "            if self.client.title.0.is_none() {\n"
+        "                ui::draw_goy_hud(\n"
+        "                    tc,\n"
+        "                    b,\n"
+        "                    &self.client.gui.atlas,\n"
+        "                    self.pad_in_menu(),\n"
+        "                    self.client.mobile.ui.virtual_mouse,\n"
+        "                );\n"
+        "            }\n",
+        "            ui::draw_goy_hud(\n"
+        "                tc,\n"
+        "                b,\n"
+        "                &self.client.gui.atlas,\n"
+        "                self.pad_in_menu(),\n"
+        "                self.client.mobile.ui.virtual_mouse,\n"
+        "            );\n",
+    )
+
+
 def patch_headless_preparer(root: Path) -> None:
     # 0. Prevent multi-JVM OOM/LMKD stalls on 64-bit Android (VanillaBlockLandingOracle & co):
     #    cap exporter JVM heaps on ALL Android targets and run lanes sequentially (jobs=1).
@@ -815,7 +912,8 @@ def patch_headless_preparer(root: Path) -> None:
         '    heap_for(heap, max_heap_mib())\n'
         '}\n'
         '\n'
-        '/// Maximum exporter heap on Android; other targets retain their requests.\n'
+        '/// Maximum exporter heap on Android; other targets retain their requests. A phone\n'
+        '/// that can spare it keeps the 2 GiB one exporter JVM per lane asks for (`worker.rs`).\n'
         'pub fn max_heap_mib() -> Option<u64> {\n'
         '    if !SMALL_ANDROID {\n'
         '        return None;\n'
@@ -840,7 +938,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    if cfg!(target_pointer_width = "32") {\n'
         '        if total_kib.is_some_and(|kib| kib >= 1536 * 1024) { 512 } else { 384 }\n'
         '    } else if total_kib.is_some_and(|kib| kib >= 6 * 1024 * 1024) {\n'
-        '        1024\n'
+        '        2048\n'
         '    } else if total_kib.is_some_and(|kib| kib >= 3 * 1024 * 1024) {\n'
         '        768\n'
         '    } else {\n'
@@ -1211,6 +1309,365 @@ def patch_headless_preparer(root: Path) -> None:
         '    };\n'
         '    env.new_string(msg).map_or(std::ptr::null_mut(), |s| s.into_raw())\n'
         '}',
+    )
+
+
+STARLING_WATCHDOG = '\n\n/// Whether each export runs in a JVM of its own. Without it one JVM per lane stays alive with a\n/// 2 GiB heap (`worker.rs`), and a phone that cannot spare 2 GiB gives it less: the JVM then\n/// spends its time collecting where it should be exporting, and the preparation stands still at\n/// its first step. A JVM of its own gets the heap its own step asks for.\npub fn isolated_exports() -> bool {\n    SMALL_ANDROID && !matches!(max_heap_mib(), Some(cap) if cap >= 2048)\n}\n\n/// How long one exporter JVM may take: one still running after this is not progressing.\npub(crate) fn timeout() -> Duration {\n    if SMALL_ANDROID {\n        Duration::from_secs(20 * 60)\n    } else {\n        super::TIMEOUT\n    }\n}\n\n/// How long an exporter JVM may go without using the processor before it is stopped as stuck.\n/// A deadlock, or a crash handler waiting for a debugger, would otherwise hold the step for the\n/// whole of [`timeout`].\npub(crate) fn stall_timeout() -> Duration {\n    if SMALL_ANDROID {\n        Duration::from_secs(120)\n    } else {\n        Duration::from_secs(600)\n    }\n}\n\n/// Raised by [`cancel_exporters`]: an exporter asked after that reports the cancellation\n/// instead of running on. A JVM started later reads the new count and runs.\nstatic CANCELLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);\n\npub fn cancel_exporters() {\n    CANCELLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);\n}\n\nstatic LOG: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);\n\n/// The log of the JVM about to run, for the message that says why it was stopped.\npub(crate) fn set_log(path: &Path) {\n    if let Ok(mut log) = LOG.lock() {\n        *log = Some(path.to_path_buf());\n    }\n}\n\n/// The end of the log of the exporter that ran last.\npub fn log_tail() -> String {\n    LOG.lock()\n        .ok()\n        .and_then(|log| log.clone())\n        .map_or_else(String::new, |path| tail(&path, 800))\n}\n\n/// A file\'s last `bytes`, as text.\nfn tail(path: &Path, bytes: u64) -> String {\n    let Ok(mut file) = fs::File::open(path) else {\n        return String::new();\n    };\n    let start = file\n        .metadata()\n        .map(|meta| meta.len())\n        .unwrap_or(0)\n        .saturating_sub(bytes);\n    if std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(start)).is_err() {\n        return String::new();\n    }\n    let mut data = Vec::new();\n    if std::io::Read::read_to_end(&mut file, &mut data).is_err() {\n        return String::new();\n    }\n    String::from_utf8_lossy(&data).trim().to_owned()\n}\n\n/// The processor time a process used, in ticks; `None` when it cannot be read.\nfn cpu_ticks(pid: u32) -> Option<u64> {\n    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;\n    let fields: Vec<&str> = stat.split_once(\')\')?.1.split_whitespace().collect();\n    let user: u64 = fields.get(11)?.parse().ok()?;\n    let system: u64 = fields.get(12)?.parse().ok()?;\n    Some(user + system)\n}\n\n/// The memory a process has in use, in MiB, for the message that reports a stop.\nfn rss_mib(pid: u32) -> Option<u64> {\n    let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;\n    let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;\n    line.split_whitespace()\n        .nth(1)?\n        .parse::<u64>()\n        .ok()\n        .map(|kb| kb / 1024)\n}\n\n/// Watches one exporter JVM: [`Watch::check`] fails once it has gone [`stall_timeout`] without\n/// using the processor, or ran for [`timeout`]. The error says which, and what it wrote last.\npub(crate) struct Watch {\n    pid: u32,\n    generation: u64,\n    started: Instant,\n    ticks: Option<u64>,\n    active: Instant,\n}\n\nimpl Watch {\n    pub(crate) fn new(pid: u32, started: Instant) -> Self {\n        Self {\n            pid,\n            generation: CANCELLED.load(std::sync::atomic::Ordering::SeqCst),\n            started,\n            ticks: cpu_ticks(pid),\n            active: Instant::now(),\n        }\n    }\n\n    /// `Ok` while the JVM may keep running.\n    pub(crate) fn check(&mut self) -> Result<(), String> {\n        if CANCELLED.load(std::sync::atomic::Ordering::SeqCst) != self.generation {\n            return Err("The Rust preparation was cancelled".into());\n        }\n        match cpu_ticks(self.pid) {\n            Some(ticks) if Some(ticks) != self.ticks => {\n                self.ticks = Some(ticks);\n                self.active = Instant::now();\n            }\n            // Unreadable: it may be working, so only the time limit below bounds it.\n            None => self.active = Instant::now(),\n            _ => {}\n        }\n        let idle = self.active.elapsed();\n        if idle > stall_timeout() {\n            return Err(format!(\n                "the exporter stopped responding ({}s without using the processor, \\\n                 {} MiB in use){}",\n                idle.as_secs(),\n                rss_mib(self.pid).unwrap_or(0),\n                evidence(),\n            ));\n        }\n        let elapsed = self.started.elapsed();\n        if elapsed > timeout() {\n            return Err(format!(\n                "the exporter took over {} minutes and was stopped ({} MiB in use){}",\n                elapsed.as_secs() / 60,\n                rss_mib(self.pid).unwrap_or(0),\n                evidence(),\n            ));\n        }\n        Ok(())\n    }\n}\n\n/// The end of the exporter\'s log, when it wrote something.\nfn evidence() -> String {\n    let tail = log_tail();\n    if tail.is_empty() {\n        String::new()\n    } else {\n        format!("\\nIts last output:\\n{tail}")\n    }\n}\n'
+
+
+def patch_prepare_watchdog(root: Path) -> None:
+    """A preparation must finish or say why. An exporter JVM that hangs, thrashes or is stopped
+    by Android may not hold the dialog at one percentage: `java.rs` and `worker.rs` each waited
+    an hour for one, and a phone whose exporter cannot get the memory it asks for never got that
+    far."""
+    starling_rs = root / "crates/sunrise-prepare/src/java/starling.rs"
+    replace_exact(
+        starling_rs,
+        '    if let Some(cap) = limit.filter(|cap| bytes.is_none_or(|n| n > cap * 1024 * 1024)) {\n'
+        '        format!("-Xmx{cap}M")\n'
+        '    } else {\n'
+        '        format!("-Xmx{heap}")\n'
+        '    }\n'
+        '}',
+        '    if let Some(cap) = limit.filter(|cap| bytes.is_none_or(|n| n > cap * 1024 * 1024)) {\n'
+        '        format!("-Xmx{cap}M")\n'
+        '    } else {\n'
+        '        format!("-Xmx{heap}")\n'
+        '    }\n'
+        '}' + STARLING_WATCHDOG,
+    )
+
+    # 1. Every JVM `java.rs` starts: stopped when it stops working, or when it is cancelled.
+    java_rs = root / "crates/sunrise-prepare/src/java.rs"
+    replace_exact(
+        java_rs,
+        '    let start = Instant::now();\n'
+        '    loop {\n'
+        '        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {\n'
+        '            return if status.success() {\n'
+        '                Ok(())\n'
+        '            } else {\n'
+        '                Err(format!("{program} failed ({status})"))\n'
+        '            };\n'
+        '        }\n'
+        '        if start.elapsed() > TIMEOUT {\n'
+        '            let _ = child.kill();\n'
+        '            let _ = child.wait();\n'
+        '            return Err(format!("{program} took over an hour and was stopped"));\n'
+        '        }\n'
+        '        std::thread::sleep(Duration::from_millis(50));\n'
+        '    }\n',
+        '    let start = Instant::now();\n'
+        '    let mut watch = starling::Watch::new(child.id(), start);\n'
+        '    let mut checks = 0u32;\n'
+        '    loop {\n'
+        '        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {\n'
+        '            return if status.success() {\n'
+        '                Ok(())\n'
+        '            } else {\n'
+        '                Err(format!("{program} failed ({status})"))\n'
+        '            };\n'
+        '        }\n'
+        '        checks = checks.wrapping_add(1);\n'
+        '        if checks % 10 == 0 {\n'
+        '            if let Err(reason) = watch.check() {\n'
+        '                let _ = child.kill();\n'
+        '                let _ = child.wait();\n'
+        '                return Err(reason);\n'
+        '            }\n'
+        '        }\n'
+        '        std::thread::sleep(Duration::from_millis(50));\n'
+        '    }\n',
+    )
+
+    # 2. The JVM a lane keeps alive answers through a pipe: wait for that answer in steps, so a
+    #    worker that hangs before its first one (it bootstraps vanilla first) is stopped too.
+    worker_rs = root / "crates/sunrise-prepare/src/worker.rs"
+    replace_exact(
+        worker_rs,
+        '        let reply = self\n'
+        '            .replies\n'
+        '            .recv_timeout(std::time::Duration::from_secs(3600))\n'
+        '            .map_err(|e| format!("Exporter JVM stopped or timed out: {e}"))?\n'
+        '            .map_err(|e| e.to_string())?;\n',
+        '        let mut watch = java::Watch::new(self.child.id(), std::time::Instant::now());\n'
+        '        let reply = loop {\n'
+        '            match self\n'
+        '                .replies\n'
+        '                .recv_timeout(std::time::Duration::from_millis(500))\n'
+        '            {\n'
+        '                Ok(Ok(reply)) => break reply,\n'
+        '                Ok(Err(error)) => {\n'
+        '                    return Err(format!("Exporter JVM stopped or timed out: {error}"));\n'
+        '                }\n'
+        '                Err(mpsc::RecvTimeoutError::Timeout) => {\n'
+        '                    if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {\n'
+        '                        return Err(format!(\n'
+        '                            "Exporter JVM stopped ({status}) while running {main}"\n'
+        '                        ));\n'
+        '                    }\n'
+        '                    if let Err(reason) = watch.check() {\n'
+        '                        let _ = self.child.kill();\n'
+        '                        let _ = self.child.wait();\n'
+        '                        return Err(reason);\n'
+        '                    }\n'
+        '                }\n'
+        '                Err(e) => return Err(format!("Exporter JVM stopped or timed out: {e}")),\n'
+        '            }\n'
+        '        };\n',
+    )
+
+    # 3. What the rest of the program needs: the log of the JVM that runs now, and a way to stop
+    #    the JVMs of a preparation that the player cancelled.
+    lib_rs = root / "crates/sunrise-prepare/src/lib.rs"
+    replace_exact(
+        lib_rs,
+        '        log: &fs::File,\n'
+        '        log_path: &Path,\n'
+        '    ) -> Result<(), String> {\n'
+        '        let classes = self.bundle()?.join(if side == CLIENT_SIDE {\n',
+        '        log: &fs::File,\n'
+        '        log_path: &Path,\n'
+        '    ) -> Result<(), String> {\n'
+        '        java::set_log(log_path);\n'
+        '        let classes = self.bundle()?.join(if side == CLIENT_SIDE {\n',
+    )
+    replace_exact(
+        lib_rs,
+        '/// Prepares the resources; returns their folder (`resources_dir`).\n',
+        '/// Stops the exporter JVMs of the preparation running now: it reports a cancellation\n'
+        '/// instead of keeping the processor and the battery until it is done.\n'
+        'pub fn cancel_exporters() {\n'
+        '    java::cancel_exporters();\n'
+        '}\n'
+        '\n'
+        '/// The end of the log of the exporter that ran last, for a launcher\'s failure message.\n'
+        'pub fn exporter_log_tail() -> String {\n'
+        '    java::log_tail()\n'
+        '}\n'
+        '\n'
+        '/// Whether this device runs each export in a JVM of its own.\n'
+        'pub fn isolated_exports() -> bool {\n'
+        '    java::isolated_exports()\n'
+        '}\n'
+        '\n'
+        '/// Prepares the resources; returns their folder (`resources_dir`).\n',
+    )
+
+    # 4. The headless preparation on Android: one JVM per export where the phone has no 2 GiB to
+    #    keep one alive, a message that says how long the step running now has been running, and
+    #    a cancel that reaches the JVMs.
+    android_rs = root / "crates/sunrise-client/src/android.rs"
+    replace_exact(
+        android_rs,
+        '        std::env::set_var("SUNRISE_NO_DISCORD", "1");\n',
+        '        std::env::set_var("SUNRISE_NO_DISCORD", "1");\n'
+        '        if sunrise_prepare::isolated_exports() {\n'
+        '            std::env::set_var("SUNRISE_PREPARE_ISOLATED", "1");\n'
+        '        }\n',
+    )
+    replace_exact(
+        android_rs,
+        'fn set_headless_state(stage: &str, pct: i32, message: &str) {\n'
+        '    if let Ok(mut g) = HEADLESS_STATE.lock() {\n'
+        '        *g = Some((stage.to_owned(), pct.clamp(0, 100), message.to_owned()));\n'
+        '    }\n'
+        '}\n',
+        'fn set_headless_state(stage: &str, pct: i32, message: &str) {\n'
+        '    if let Ok(mut g) = HEADLESS_STATE.lock() {\n'
+        '        *g = Some((stage.to_owned(), pct.clamp(0, 100), message.to_owned()));\n'
+        '    }\n'
+        '}\n'
+        '\n'
+        '/// When the step showing now began. Its message says how long it has been running, so a\n'
+        '/// slow phone\'s preparation looks alive instead of stuck at one percentage.\n'
+        'static STAGE_SINCE: std::sync::Mutex<Option<(String, std::time::Instant)>> =\n'
+        '    std::sync::Mutex::new(None);\n'
+        '\n'
+        'fn stage_waited(line: &str) -> String {\n'
+        '    let now = std::time::Instant::now();\n'
+        '    let since = STAGE_SINCE.lock().ok().and_then(|mut since| {\n'
+        '        if since\n'
+        '            .as_ref()\n'
+        '            .is_some_and(|(seen, _)| seen.as_str() == line)\n'
+        '        {\n'
+        '            since.as_ref().map(|(_, at)| *at)\n'
+        '        } else {\n'
+        '            *since = Some((line.to_owned(), now));\n'
+        '            Some(now)\n'
+        '        }\n'
+        '    });\n'
+        '    since.map_or_else(String::new, |at| {\n'
+        '        let secs = at.elapsed().as_secs();\n'
+        '        format!(" ({}m {:02}s)", secs / 60, secs % 60)\n'
+        '    })\n'
+        '}\n',
+    )
+    replace_exact(
+        android_rs,
+        '                            let short: String = line.chars().take(64).collect();\n'
+        '                            set_headless_state("preparing", pct.clamp(78, 97), &format!("Preparing Rust resources: {short}"));\n',
+        '                            let short: String = line.chars().take(64).collect();\n'
+        '                            set_headless_state(\n'
+        '                                "preparing",\n'
+        '                                pct.clamp(78, 97),\n'
+        '                                &format!(\n'
+        '                                    "Preparing Rust resources: {short}{}",\n'
+        '                                    stage_waited(&line)\n'
+        '                                ),\n'
+        '                            );\n',
+    )
+    replace_exact(
+        android_rs,
+        'pub fn cancel_headless_prepare() {\n'
+        '    HEADLESS_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);\n',
+        'pub fn cancel_headless_prepare() {\n'
+        '    HEADLESS_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);\n'
+        '    sunrise_prepare::cancel_exporters();\n',
+    )
+
+
+def patch_launcher_cape(root: Path) -> None:
+    """A cape equipped in the launcher is the one the game draws.
+
+    The game keeps its own cape choice per profile (Options > Skin Customization) and hides every
+    cape while `modelPart_cape` is off, which a fresh options.txt is. The launcher equips a cape
+    by writing `nemesis-cape.png` into the game folder — that file is the player's most recent
+    choice, so it outranks what an earlier session remembered, and it turns the model part on
+    (the game rewrites options.txt from memory, so a cape equipped mid-session would otherwise
+    stay hidden until the player found the option)."""
+    status_client_rs = root / "crates/sunrise-client-gameplay/src/game/network/remote/status_client.rs"
+    replace_exact(
+        status_client_rs,
+        '            let show_cape = self.client.settings.file.bool("modelPart_cape");\n',
+        '            let mut show_cape = self.client.settings.file.bool("modelPart_cape");\n'
+        '            // Nemesis: a cape equipped in the launcher is worn. The launcher writes the\n'
+        '            // option too, but the game rewrites options.txt from memory, so a cape\n'
+        '            // equipped since the game last read the file must still show.\n'
+        '            if !show_cape\n'
+        '                && sunrise_gameplay_common::game::options_path()\n'
+        '                    .parent()\n'
+        '                    .map(|dir| dir.join("nemesis-cape.png").is_file())\n'
+        '                    .unwrap_or(false)\n'
+        '            {\n'
+        '                show_cape = true;\n'
+        '            }\n',
+    )
+
+    wardrobe_rs = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin/wardrobe.rs"
+    replace_exact(
+        wardrobe_rs,
+        '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
+        '        let image = Self::cape_image(&choice).ok().flatten();\n',
+        '        let mut choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
+        '        // Nemesis: the launcher writes nemesis-cape.png when a cape is equipped there and\n'
+        '        // deletes it when the cape is taken off, so the file is the player\'s most recent\n'
+        '        // choice. It outranks what the wardrobe remembers from an earlier session in the\n'
+        '        // game, which used to keep the launcher\'s cape from ever appearing.\n'
+        '        if Self::player_dir().join("nemesis-cape.png").is_file() {\n'
+        '            choice = CapeChoice::Local("nemesis-cape".to_string());\n'
+        '        }\n'
+        '        let image = Self::cape_image(&choice).ok().flatten();\n',
+    )
+    replace_exact(
+        wardrobe_rs,
+        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
+        '        let CapeChoice::Local(id) = choice else {\n'
+        '            return Ok(None);\n'
+        '        };\n'
+        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
+        '        Self::decode_cape(&path).map(Some)\n'
+        '    }\n',
+        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
+        '        let CapeChoice::Local(id) = choice else {\n'
+        '            return Ok(None);\n'
+        '        };\n'
+        '        // The launcher\'s cape is not in the wardrobe\'s library: it sits in the game folder.\n'
+        '        let launcher_cape = Self::player_dir().join("nemesis-cape.png");\n'
+        '        if id == "nemesis-cape" && launcher_cape.is_file() {\n'
+        '            return Self::decode_cape(&launcher_cape).map(Some);\n'
+        '        }\n'
+        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
+        '        Self::decode_cape(&path).map(Some)\n'
+        '    }\n',
+    )
+
+
+def patch_connect_cancel_touch(root: Path) -> None:
+    """ConnectScreen ("Connecting to the server...", with Cancel) and ServerReconfigScreen are
+    drawn over the empty world the connection feeds, while the game is still `Screen::Playing`:
+    `pad_in_menu()` says "gameplay" there, so `mobile_touch` took a tap on Cancel for a touch on
+    the world (a camera turn, an attack) and never made it the click the button waits for. The
+    Cancel was drawn and never answered.
+
+    The touch takes the menu path while one of those screens shows a button: `android_menu_touch`
+    turns it into the cursor move and the press the click handlers read."""
+    rs = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
+    replace_exact(
+        rs,
+        "        let in_menu = self.pad_in_menu();\n"
+        "        self.client.mobile.controls.in_menu =\n"
+        "            in_menu && !(self.client.screen == Screen::Options && self.options_waiting_for_key());\n",
+        "        // ConnectScreen's Cancel and ServerReconfigScreen's Disconnect are screen buttons\n"
+        "        // over the world the connection feeds, with the game still `Screen::Playing`: a tap\n"
+        "        // on them must be the menu's, or it turns the camera instead of answering.\n"
+        "        let in_menu = self.pad_in_menu() || self.connect_screen_button_up();\n"
+        "        self.client.mobile.controls.in_menu =\n"
+        "            in_menu && !(self.client.screen == Screen::Options && self.options_waiting_for_key());\n",
+    )
+
+    # The connect screens are the one case of a button over `Screen::Playing`; the game is told
+    # so in one place, beside the click handler that answers it.
+    replace_exact(
+        rs,
+        "    fn android_label_typing(&mut self, out: &Output) -> bool {\n",
+        "    /// Whether ConnectScreen's Cancel or ServerReconfigScreen's Disconnect is on screen:\n"
+        "    /// buttons over the world a connection feeds, which a touch must reach as clicks.\n"
+        "    fn connect_screen_button_up(&self) -> bool {\n"
+        "        self.remote_loading()\n"
+        "            && (self.connect_cancel(self.gui_size()).is_some()\n"
+        "                || self.client.remote.as_ref().is_some_and(|r| r.reconfiguring.is_some()))\n"
+        "    }\n"
+        "\n"
+        "    fn android_label_typing(&mut self, out: &Output) -> bool {\n",
+    )
+
+
+def patch_shared_folder_repair(root: Path) -> None:
+    """The engine adopts shared storage as the game folder as soon as it holds options.txt, and
+    moves the player's files there at a start. A launcher that wrote a setting into that folder
+    first (the launcher's own settings pages write options.txt) made it look adopted while the
+    player's files were still in the app's own folder: the next start opened an empty game folder,
+    and the player lost their worlds, settings and controls. Whatever is missing on the shared
+    side is now brought over; nothing overwrites what is there already."""
+    android_rs = root / "crates/sunrise-client/src/android.rs"
+    replace_exact(
+        android_rs,
+        '    hide_from_gallery(shared);\n'
+        '    shared.clone()\n'
+        '}\n',
+        '    // The launcher may have written a setting here before the game moved the player\'s files\n'
+        '    // over (its own settings pages write options.txt, which is what makes this folder look\n'
+        '    // adopted): the game then opened a folder with settings in it and none of the player\'s.\n'
+        '    // Bring over what is missing; what is here already stays as it is.\n'
+        '    if shared.join("options.txt").exists() && private.join("options.txt").exists() {\n'
+        '        for name in MOVED_TOO.iter().chain(PLAYER_FILES).copied() {\n'
+        '            let from = private.join(name);\n'
+        '            let to = shared.join(name);\n'
+        '            if from.exists() && !to.exists() {\n'
+        '                if let Err(e) = copy_tree(&from, &to) {\n'
+        '                    notes.push(format!(\n'
+        '                        "Sunrise: could not bring {} to {}: {e}",\n'
+        '                        from.display(),\n'
+        '                        to.display()\n'
+        '                    ));\n'
+        '                }\n'
+        '            }\n'
+        '        }\n'
+        '    }\n'
+        '    hide_from_gallery(shared);\n'
+        '    shared.clone()\n'
+        '}\n',
     )
 
 
@@ -2974,226 +3431,149 @@ def patch_title_screen_cleanup(root: Path) -> None:
         "")
 
 
-def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
-    # 0. A cape equipped in the launcher is meant to be seen. The engine hides every cape while
-    #    Options > Skin Customization > Cape is off, and a fresh options.txt (or one the game
-    #    rewrote before the launcher could add the key) carries no `modelPart_cape` line at all,
-    #    which reads as off: the equipped cape never rendered. The launcher now writes the option
-    #    too; this covers the file the game has since rewritten.
-    status_client_rs = root / "crates/sunrise-client-gameplay/src/game/network/remote/status_client.rs"
-    replace_exact(
-        status_client_rs,
-        '            let show_cape = self.client.settings.file.bool("modelPart_cape");\n',
-        '            let mut show_cape = self.client.settings.file.bool("modelPart_cape");\n'
-        '            // Nemesis: the launcher-equipped cape implies the player wants it on. The\n'
-        '            // launcher writes `modelPart_cape` into options.txt before the game starts, but\n'
-        '            // the game rewrites that file from memory, so a cape equipped mid-session (or\n'
-        '            // on a profile whose file predates the option) must still show.\n'
-        '            if !show_cape\n'
-        '                && sunrise_gameplay_common::game::options_path()\n'
-        '                    .parent()\n'
-        '                    .map(|dir| dir.join("nemesis-cape.png").is_file())\n'
-        '                    .unwrap_or(false)\n'
-        '            {\n'
-        '                show_cape = true;\n'
-        '            }\n',
-    )
+def patch_extra_options_button(root: Path) -> None:
+    """Nemesis: the way into the launcher's menu is a button the game draws itself.
 
-    # 1. Sync in-launcher equipped cape (`nemesis-cape.png`) cleanly into Starling's wardrobe
-    #    for Ely.by, Offline, and Microsoft accounts without forcing an external browser.
-    wardrobe_rs = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin/wardrobe.rs"
-    replace_exact(
-        wardrobe_rs,
-        '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
-        '        let image = Self::cape_image(&choice).ok().flatten();',
-        '        let mut choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
-        '        // Nemesis: the launcher writes nemesis-cape.png when a cape is equipped there and\n'
-        '        // deletes it when the cape is taken off, so the file is the player\'s most recent\n'
-        '        // choice. It outranks what the wardrobe remembers from an earlier session in the\n'
-        '        // game, which used to keep the launcher\'s cape from ever appearing.\n'
-        '        if Self::player_dir().join(\"nemesis-cape.png\").is_file() {\n'
-        '            choice = CapeChoice::Local(\"nemesis-cape\".to_string());\n'
-        '        }\n'
-        '        let image = Self::cape_image(&choice).ok().flatten();',
-    )
-    replace_exact(
-        wardrobe_rs,
-        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
-        '        let CapeChoice::Local(id) = choice else {\n'
-        '            return Ok(None);\n'
-        '        };\n'
-        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
-        '        Self::decode_cape(&path).map(Some)\n'
-        '    }',
-        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
-        '        let CapeChoice::Local(id) = choice else {\n'
-        '            return Ok(None);\n'
-        '        };\n'
-        '        let launcher_cape = Self::player_dir().join("nemesis-cape.png");\n'
-        '        if id == "nemesis-cape" && launcher_cape.is_file() {\n'
-        '            return Self::decode_cape(&launcher_cape).map(Some);\n'
-        '        }\n'
-        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
-        '        Self::decode_cape(&path).map(Some)\n'
-        '    }',
-    )
+    A NativeActivity owns its window's surface, so no view laid over the game is ever
+    composited; the button is therefore part of the game's own title and menu screens, and a
+    press asks the launcher for its menu through StarlingActivity.openExtraOptions.
+    """
+    # 1. The platform hook the button calls: nothing happens where no platform registered one.
+    platform = root / "crates/sunrise-client/src/platform.rs"
+    replace_exact(platform,
+        "static HOOKS: OnceLock<Hooks> = OnceLock::new();\n",
+        "static HOOKS: OnceLock<Hooks> = OnceLock::new();\n"
+        "\n"
+        "/// Nemesis: how the game asks the launcher for its menu. The title and menu screens carry\n"
+        "/// an EXTRA OPTIONS button of the launcher's own; pressing it calls this.\n"
+        "static EXTRA_OPTIONS: OnceLock<fn()> = OnceLock::new();\n"
+        "\n"
+        "/// Registers the launcher's menu opener, once, before the game starts.\n"
+        "pub fn set_extra_options(open: fn()) {\n"
+        "    let _ = EXTRA_OPTIONS.set(open);\n"
+        "}\n"
+        "\n"
+        "/// Asks the launcher for its menu; nothing happens where none was registered.\n"
+        "pub fn open_extra_options() {\n"
+        "    if let Some(open) = EXTRA_OPTIONS.get() {\n"
+        "        open();\n"
+        "    }\n"
+        "}\n")
 
-    # 2. Built-in 16-slice Wavy Cape physics mod in mobs/render.rs + config flag synced from launcher.
-    render_rs = root / "crates/sunrise-client/src/mobs/render.rs"
-    replace_exact(
-        render_rs,
-        '#[allow(clippy::too_many_arguments)]\n'
-        'pub fn cape(\n'
-        '    m: &Mob,\n'
-        '    alpha: f32,\n'
-        '    base: glam::Mat4,\n'
-        '    uv: [f32; 4],\n'
-        '    light: u32,\n'
-        '    data: &dyn RenderDataSource,\n'
-        '    out: &mut Vec<Vertex>,\n'
-        ') {',
-        'pub static WAVY_CAPES_ENABLED: std::sync::atomic::AtomicBool =\n'
-        '    std::sync::atomic::AtomicBool::new(true);\n\n'
-        '#[allow(clippy::too_many_arguments)]\n'
-        'pub fn cape(\n'
-        '    m: &Mob,\n'
-        '    alpha: f32,\n'
-        '    base: glam::Mat4,\n'
-        '    uv: [f32; 4],\n'
-        '    light: u32,\n'
-        '    data: &dyn RenderDataSource,\n'
-        '    out: &mut Vec<Vertex>,\n'
-        ') {',
-    )
-    replace_exact(
-        render_rs,
-        '    // RenderTypes.entitySolid with OverlayTexture.NO_OVERLAY.\n'
-        '    draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);\n'
-        '}',
-        '    // RenderTypes.entitySolid with OverlayTexture.NO_OVERLAY.\n'
-        '    if !WAVY_CAPES_ENABLED.load(std::sync::atomic::Ordering::Relaxed) {\n'
-        '        draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);\n'
-        '        return;\n'
-        '    }\n'
-        '    draw_wavy_cape(model, base, &poses, uv, light, m.age as f32 + alpha, flap + lean * 0.35, out);\n'
-        '}\n\n'
-        'fn draw_wavy_cape(\n'
-        '    model: &Part,\n'
-        '    base: glam::Mat4,\n'
-        '    poses: &Poses,\n'
-        '    uv: [f32; 4],\n'
-        '    light: u32,\n'
-        '    time: f32,\n'
-        '    wind: f32,\n'
-        '    out: &mut Vec<Vertex>,\n'
-        ') {\n'
-        '    let root_p = poses.pose(model);\n'
-        '    let root_m = posed(base, root_p);\n'
-        '    let root_normals = ModelNormals::new(base).part(root_p);\n'
-        '    let cape_part = model.children.iter().find(|c| c.name == "cape").unwrap_or(model);\n'
-        '    let p = poses.pose(cape_part);\n'
-        '    if poses.is_hidden(cape_part) || (p[6] == 0.0 && p[7] == 0.0 && p[8] == 0.0) {\n'
-        '        return;\n'
-        '    }\n'
-        '    let m = if std::ptr::eq(cape_part, model) { root_m } else { posed(root_m, p) };\n'
-        '    let normals = if std::ptr::eq(cape_part, model) { root_normals } else { root_normals.part(p) };\n'
-        '    let (mut y_min, mut y_max) = (f32::INFINITY, f32::NEG_INFINITY);\n'
-        '    for poly in &cape_part.polygons {\n'
-        '        for v in poly.vertices {\n'
-        '            y_min = y_min.min(v[1]);\n'
-        '            y_max = y_max.max(v[1]);\n'
-        '        }\n'
-        '    }\n'
-        '    let height = (y_max - y_min).max(1.0);\n'
-        '    let phase = time * 0.22;\n'
-        '    let amp = 0.55 + (wind.max(0.0).min(36.0)) * 0.045;\n'
-        '    let wave_z = |t: f32| -> f32 {\n'
-        '        let flex = t * t.sqrt();\n'
-        '        flex * ((phase - t * 3.8).sin() * amp + 0.35 * (phase * 1.45 - t * 5.2).sin())\n'
-        '    };\n'
-        '    let wave_y = |t: f32| -> f32 {\n'
-        '        -0.18 * t * t * (phase - t * 3.8).cos().abs()\n'
-        '    };\n'
-        '    let push_v = |v: [f32; 5], normal: [i8; 4], out: &mut Vec<Vertex>| {\n'
-        '        let pos = m.transform_point3(glam::Vec3::new(v[0], v[1], v[2]) / 16.0);\n'
-        '        out.push(Vertex {\n'
-        '            normal,\n'
-        '            pos: pos.to_array(),\n'
-        '            uv: [uv[0] + (uv[2] - uv[0]) * v[3], uv[1] + (uv[3] - uv[1]) * v[4]],\n'
-        '            layer: 0,\n'
-        '            color: 0xFFFF_FFFF,\n'
-        '            light,\n'
-        '            glint_uv: [0.0, 0.0],\n'
-        '        });\n'
-        '    };\n'
-        '    let lerp_v = |a: [f32; 5], b: [f32; 5], t: f32| -> [f32; 5] {\n'
-        '        let mut out_v = [\n'
-        '            a[0] + (b[0] - a[0]) * t,\n'
-        '            a[1] + (b[1] - a[1]) * t,\n'
-        '            a[2] + (b[2] - a[2]) * t,\n'
-        '            a[3] + (b[3] - a[3]) * t,\n'
-        '            a[4] + (b[4] - a[4]) * t,\n'
-        '        ];\n'
-        '        let yt = ((out_v[1] - y_min) / height).clamp(0.0, 1.0);\n'
-        '        out_v[2] += wave_z(yt);\n'
-        '        out_v[1] += wave_y(yt);\n'
-        '        out_v\n'
-        '    };\n'
-        '    const SLICES: usize = 16;\n'
-        '    for poly in &cape_part.polygons {\n'
-        '        let normal = poly.vertex_normal(normals);\n'
-        '        if poly.normal[1].abs() > 0.5 {\n'
-        '            for mut v in poly.vertices {\n'
-        '                let yt = ((v[1] - y_min) / height).clamp(0.0, 1.0);\n'
-        '                v[2] += wave_z(yt);\n'
-        '                v[1] += wave_y(yt);\n'
-        '                push_v(v, normal, out);\n'
-        '            }\n'
-        '            continue;\n'
-        '        }\n'
-        '        let vs = poly.vertices;\n'
-        '        let is_top = |i: usize| (vs[i][1] - y_min).abs() <= (vs[i][1] - y_max).abs();\n'
-        '        let (a, b, c, d) = if is_top(0) && is_top(1) {\n'
-        '            (vs[0], vs[1], vs[2], vs[3])\n'
-        '        } else if is_top(1) && is_top(2) {\n'
-        '            (vs[1], vs[2], vs[3], vs[0])\n'
-        '        } else if is_top(2) && is_top(3) {\n'
-        '            (vs[2], vs[3], vs[0], vs[1])\n'
-        '        } else {\n'
-        '            (vs[3], vs[0], vs[1], vs[2])\n'
-        '        };\n'
-        '        for s in 0..SLICES {\n'
-        '            let t0 = s as f32 / SLICES as f32;\n'
-        '            let t1 = (s + 1) as f32 / SLICES as f32;\n'
-        '            push_v(lerp_v(a, d, t0), normal, out);\n'
-        '            push_v(lerp_v(b, c, t0), normal, out);\n'
-        '            push_v(lerp_v(b, c, t1), normal, out);\n'
-        '            push_v(lerp_v(a, d, t1), normal, out);\n'
-        '        }\n'
-        '    }\n'
-        '}',
-    )
+    # 2. Android: the opener is StarlingActivity.openExtraOptions.
+    android = root / "crates/sunrise-client/src/android.rs"
+    replace_exact(android,
+        "/// The active network's DNS servers (StarlingActivity.dnsServers), for SRV lookups.\n",
+        "/// Nemesis: the EXTRA OPTIONS button on the game's own menus asks the launcher for its\n"
+        "/// menu (StarlingActivity.openExtraOptions).\n"
+        "fn open_extra_options() {\n"
+        "    with_activity(|env, activity| {\n"
+        "        env.call_method(activity, \"openExtraOptions\", \"()V\", &[]).map(drop)\n"
+        "    });\n"
+        "}\n"
+        "\n"
+        "/// The active network's DNS servers (StarlingActivity.dnsServers), for SRV lookups.\n")
+    replace_exact(android,
+        "    sunrise_protocol::set_name_servers(dns_servers);\n",
+        "    crate::platform::set_extra_options(open_extra_options);\n"
+        "    sunrise_protocol::set_name_servers(dns_servers);\n")
 
-    ha_mod = root / "crates/sunrise-client/src/ha_launcher/mod.rs"
-    replace_exact(
-        ha_mod,
-        'pub fn start(private: &Path, home: &Path) -> Start {\n',
-        'pub fn sync_wavy_capes_flag(private: &Path, home: &Path) {\n'
-        '    for candidate in [\n'
-        '        private.join("nemesis-wavy-capes.txt"),\n'
-        '        home.join("nemesis-wavy-capes.txt"),\n'
-        '    ] {\n'
-        '        if let Ok(txt) = std::fs::read_to_string(&candidate) {\n'
-        '            let enabled = !txt.trim().eq_ignore_ascii_case("false");\n'
-        '            crate::mobs::render::WAVY_CAPES_ENABLED\n'
-        '                .store(enabled, std::sync::atomic::Ordering::Relaxed);\n'
-        '            return;\n'
-        '        }\n'
-        '    }\n'
-        '}\n\n'
-        'pub fn start(private: &Path, home: &Path) -> Start {\n'
-        '    sync_wavy_capes_flag(private, home);\n',
-    )
+    # 3. The button, in the top left corner of every screen of the title menu.
+    preset = root / "crates/sunrise-client/src/title/preset_buttons.rs"
+    replace_exact(preset,
+        "pub(super) const ADDED_IDS: u8 = sunrise_hooks::title::FIRST_ID;\n",
+        "pub(super) const ADDED_IDS: u8 = sunrise_hooks::title::FIRST_ID;\n"
+        "\n"
+        "/// Nemesis: the launcher's own button, and the id its press carries.\n"
+        "pub(super) const EXTRA_OPTIONS_ID: u8 = 81;\n"
+        "\n"
+        "/// Where the EXTRA OPTIONS button sits: the top left corner, clear of the logo, the\n"
+        "/// edition banner and vanilla's centred buttons.\n"
+        "pub(super) fn extra_options_rect() -> [f32; 4] {\n"
+        "    [4.0, 4.0, 110.0, 20.0]\n"
+        "}\n")
+    replace_exact(preset,
+        "        let b = button;\n        match &self.mode {\n",
+        "        let b = button;\n        let mut out = match &self.mode {\n")
+    replace_exact(preset,
+        "                .collect(),\n        }\n    }\n}\n\n/// A plain 20-pixel-high button at `x`, `y`, `w` wide.\n",
+        "                .collect(),\n        };\n"
+        "        // Nemesis: the launcher's button, on every screen of the title menu.\n"
+        "        let rect = extra_options_rect();\n"
+        "        out.push(b(\n"
+        "            rect[0],\n"
+        "            rect[1],\n"
+        "            rect[2],\n"
+        "            &lang::get_or(\"sunrise.title.extra_options\", \"EXTRA OPTIONS\"),\n"
+        "            true,\n"
+        "            EXTRA_OPTIONS_ID,\n"
+        "        ));\n"
+        "        out\n"
+        "    }\n}\n\n/// A plain 20-pixel-high button at `x`, `y`, `w` wide.\n")
+
+    # 4. Its press: the launcher's, never one of the game's own actions.
+    title = root / "crates/sunrise-client/src/title.rs"
+    replace_exact(title,
+        "        let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();\n",
+        "        // Nemesis: the EXTRA OPTIONS button is the launcher's, so its press never reaches\n"
+        "        // the game's own buttons: it asks the launcher for its menu.\n"
+        "        {\n"
+        "            let [bx, by, bw, bh] = preset_buttons::extra_options_rect();\n"
+        "            if (bx..bx + bw).contains(&x) && (by..by + bh).contains(&y) {\n"
+        "                crate::platform::open_extra_options();\n"
+        "                return (Action::None, true, true);\n"
+        "            }\n"
+        "        }\n"
+        "        let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();\n")
+
+    # 5. The same button on the in-game menu (the pause screen), drawn and pressed there.
+    screens = root / "crates/sunrise-client-gameplay/src/game/interface/screens.rs"
+    replace_exact(screens,
+        "/// The pause menu grid's origin: GridLayout of two 98px columns (padding 4),\n",
+        "/// Nemesis: where the launcher's EXTRA OPTIONS button sits on the in-game menu: the top\n"
+        "/// left corner, clear of the centred rows and the icon row under them.\n"
+        "fn extra_options_rect() -> [f32; 4] {\n"
+        "    [4.0, 4.0, 110.0, 20.0]\n"
+        "}\n"
+        "\n"
+        "/// The pause menu grid's origin: GridLayout of two 98px columns (padding 4),\n")
+    replace_exact(screens,
+        "        let mut tooltip = None;\n"
+        "        let draw_pause_button =\n",
+        "        // Nemesis: the launcher's EXTRA OPTIONS button, top left of the in-game menu.\n"
+        "        let extra = extra_options_rect();\n"
+        "        let extra_label = Text::literal(sunrise_game_data::lang::get_or(\n"
+        "            \"sunrise.title.extra_options\",\n"
+        "            \"EXTRA OPTIONS\",\n"
+        "        ));\n"
+        "        ui::button(\n"
+        "            batch,\n"
+        "            atlas,\n"
+        "            extra[0],\n"
+        "            extra[1],\n"
+        "            extra[2],\n"
+        "            extra[3],\n"
+        "            &extra_label,\n"
+        "            true,\n"
+        "            ui::hovered(self.client.cursor, extra[0], extra[1], extra[2], extra[3]),\n"
+        "        );\n"
+        "        let mut tooltip = None;\n"
+        "        let draw_pause_button =\n")
+    replace_exact(screens,
+        "    fn pause_click_inner(&mut self) -> Result<bool> {\n"
+        "        let (w, h) = {\n",
+        "    fn pause_click_inner(&mut self) -> Result<bool> {\n"
+        "        // Nemesis: the EXTRA OPTIONS button is the launcher's, so its press is answered\n"
+        "        // before any of the game's own buttons and never becomes one of their actions.\n"
+        "        {\n"
+        "            let [bx, by, bw, bh] = extra_options_rect();\n"
+        "            if ui::hovered(self.client.cursor, bx, by, bw, bh) {\n"
+        "                self.play_audio_button_click();\n"
+        "                sunrise_client::platform::open_extra_options();\n"
+        "                return Ok(true);\n"
+        "            }\n"
+        "        }\n"
+        "        let (w, h) = {\n")
 
 
 def patch_rename_settings_keys(root: Path) -> None:
@@ -3312,7 +3692,12 @@ def main() -> None:
     patch_updates(root)
     patch_touch_controls(root)
     patch_direct_game_mode(root)
+    patch_touch_profile_live(root)
     patch_headless_preparer(root)
+    patch_prepare_watchdog(root)
+    patch_shared_folder_repair(root)
+    patch_connect_cancel_touch(root)
+    patch_launcher_cape(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)
@@ -3320,12 +3705,12 @@ def main() -> None:
     patch_scrollbar_smooth(root)
     patch_hotbar_touch_gestures(root)
     patch_title_screen_cleanup(root)
+    patch_extra_options_button(root)
     patch_options_main_page(root)
     patch_rebrand_sunrise(root)
     patch_rename_settings_keys(root)
     patch_rename_mod_folders(root)
     patch_catalog_overhaul(root)
-    patch_wavy_capes_and_elyby_cape(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 
 

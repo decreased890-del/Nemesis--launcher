@@ -432,11 +432,6 @@
     <string name="booster_mode_balanced">Збалансований</string>
     <string name="booster_mode_saver">Енергозбереження</string>
     <string name="search_content_shaders_ingame">Shader-паки поки переглядаються в грі: Options › Shaders › Shader Packs.</string>
-    <string name="capes_apply">Одягнути кейп</string>
-    <string name="capes_select_hint">Виберіть кейп для перегляду</string>
-    <string name="capes_no_result">Кейпів не знайдено</string>
-    <string name="capes_error">Не вдалося завантажити колекцію кейпів</string>
-    <string name="capes_applying_to">Одягнути кейп на %1$s</string>
     <string name="rust_settings_profile_card">Профіль та інтерфейс</string>
     <string name="rust_settings_engine_card">Рушій та сховище</string>
     <string name="rust_settings_active_profile">Активний профіль Rust</string>

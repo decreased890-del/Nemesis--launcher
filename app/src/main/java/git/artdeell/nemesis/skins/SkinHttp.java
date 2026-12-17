@@ -17,7 +17,7 @@ public class SkinHttp {
     private static final int MAX_REDIRECTS = 5;
 
     /**
-     * Header set of a browser opening a page. The cape and wallpaper libraries sit behind bot
+     * Header set of a browser opening a page. The skin and wallpaper libraries sit behind bot
      * protection that looks at more than the user agent: a request for an html listing that
      * announces {@code Accept: image/...} reads as a scraper and is answered with a challenge
      * page, which parses to nothing. Pages and images therefore introduce themselves differently.
@@ -144,19 +144,16 @@ public class SkinHttp {
     private static final int MAX_TEXTURE_SIZE = 4096;
     /**
      * Longest side accepted when the caller asked for "any decodable image" (strict == false).
-     * Animated cape sheets stacked 32+ frames at HD scale legitimately exceed 4096px, so the
-     * loose path allows more. BitmapFactory is queried bounds-only first, and the full decode
-     * happens only on the frames the caller keeps.
+     * BitmapFactory is queried bounds-only first, and the full decode happens only on the frame
+     * the caller keeps.
      */
     private static final int MAX_LOOSE_TEXTURE_SIZE = 8192;
-    /** Hotlink-protected cape CDN: it answers 403/503 to clients that send no Referer. */
+    /** Hotlink-protected CDNs: they answer 403/503 to clients that send no Referer. */
     private static String refererFor(String url) {
         if (url == null) return null;
-        if (url.contains("klaun.ch")) return "https://klauncher.gg/en/capes";
         if (url.contains("klauncher.gg")) return "https://klauncher.gg/";
-        if (url.contains("namemc.com")) return "https://namemc.com/capes";
-        if (url.contains("skinmc.net")) return "https://skinmc.net/capes/custom";
-        if (url.contains("emil.art")) return "https://www.emil.art/work/capes/";
+        if (url.contains("namemc.com")) return "https://namemc.com/";
+        if (url.contains("skinmc.net")) return "https://skinmc.net/";
         return null;
     }
 
@@ -164,23 +161,23 @@ public class SkinHttp {
      * Downloads the first url that holds a texture of the wanted kind.
      * @return the png bytes, or null when none of the urls could be used
      */
-    public static byte[] getTexture(String[] urls, boolean cape) {
-        return getTexture(urls, cape, true);
+    public static byte[] getTexture(String[] urls) {
+        return getTexture(urls, true);
     }
 
     /**
-     * Downloads the first url that yields an image. With {@code strict} the cape-shape rules
+     * Downloads the first url that yields an image. With {@code strict} the skin-shape rules
      * still apply; without it any decodable image is accepted, which is what the previews want:
-     * a cape card with the wrong-looking texture is more useful than an empty slot.
+     * a card with the wrong-looking texture is more useful than an empty slot.
      */
-    public static byte[] getTexture(String[] urls, boolean cape, boolean strict) {
+    public static byte[] getTexture(String[] urls, boolean strict) {
         if (urls == null) return null;
         for (String url : urls) {
             try {
                 byte[] bytes = getBytes(url);
                 if (bytes == null || bytes.length < 64) continue;
-                // The library re-serves some of its cape images as webp even under a .png name,
-                // so validity is judged by decoding, not by the file signature.
+                // The library re-serves some of its images as webp even under a .png name, so
+                // validity is judged by decoding, not by the file signature.
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
                 bounds.inJustDecodeBounds = true;
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
@@ -190,9 +187,7 @@ public class SkinHttp {
                 if (strict) {
                     Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     if (bitmap == null) continue;
-                    boolean valid = cape
-                            ? (SkinRenderer.isValidCape(bitmap) || SkinTexture.decode(bytes, true) != null)
-                            : SkinRenderer.isValidSkin(bitmap);
+                    boolean valid = SkinRenderer.isValidSkin(bitmap);
                     bitmap.recycle();
                     if (!valid) continue;
                 }

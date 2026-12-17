@@ -24,6 +24,8 @@ public final class SkinRenderer3D {
 
     /** One textured quad of one box face. */
     private static class Face {
+        /** True for the cape's two faces, whose texture is a cape layout and not a skin's. */
+        final boolean isCape;
         final float[] p00 = new float[3];
         final float[] p10 = new float[3];
         final float[] p11 = new float[3];
@@ -34,6 +36,13 @@ public final class SkinRenderer3D {
         Face(float[] a, float[] b, float[] c, float[] d,
              float u0, float v0, float u1, float v1,
              float nx, float ny, float nz) {
+            this(a, b, c, d, u0, v0, u1, v1, nx, ny, nz, false);
+        }
+
+        Face(float[] a, float[] b, float[] c, float[] d,
+             float u0, float v0, float u1, float v1,
+             float nx, float ny, float nz, boolean isCape) {
+            this.isCape = isCape;
             p00[0] = a[0]; p00[1] = a[1]; p00[2] = a[2];
             p10[0] = b[0]; p10[1] = b[1]; p10[2] = b[2];
             p11[0] = c[0]; p11[1] = c[1]; p11[2] = c[2];
@@ -48,6 +57,19 @@ public final class SkinRenderer3D {
      * classic 3/4 view. Returns null when the texture is not a skin at all.
      */
     public static Bitmap render(Bitmap texture, int heightPx) {
+        return render(texture, null, heightPx, 0.62f);
+    }
+
+    /** The same figure turned by {@code yaw} radians around its middle, for a preview that turns. */
+    public static Bitmap render(Bitmap texture, int heightPx, float yaw) {
+        return render(texture, null, heightPx, yaw);
+    }
+
+    /**
+     * The figure wearing {@code cape} (a 64x32-layout cape, null for none), turned by {@code yaw}
+     * radians. The cape hangs from the shoulders behind the body, as the game draws it.
+     */
+    public static Bitmap render(Bitmap texture, Bitmap cape, int heightPx, float yaw) {
         if (!SkinRenderer.isValidSkin(texture) || heightPx <= 16) return null;
         int widthPx = Math.max(1, Math.round(heightPx * 0.72f));
         boolean legacy = texture.getHeight() == texture.getWidth() / 2;
@@ -119,9 +141,16 @@ public final class SkinRenderer3D {
                     uv(0, 52, 4, 64), uv(8, 52, 12, 64));
         }
 
-        // Camera: classic 3/4 view, slightly above, figure centered on its middle.
+        // The cape: one flat sheet behind the body, from the shoulders down. Its outward face
+        // is what the player sees from behind, so that is the sheet's first texture region.
+        if (cape != null) {
+            // A cape's layout is the 64x32 one, scaled: its outward face is the first 22x17
+            // of it, the face against the body the next.
+            addSheet(faces, -4f, 4f, 8f, 24f, -2.6f, uv(0, 0, 22, 17), uv(22, 0, 44, 17));
+        }
+
+        // Camera: the given turn around the vertical axis, slightly above, figure centered.
         float targetY = 16f;
-        float yaw = 0.62f;           // around vertical axis
         float elevation = 0.13f;     // looking down a bit
         float distance = 100f;
         float camX = (float) (Math.sin(yaw) * Math.cos(elevation) * distance);
@@ -175,6 +204,8 @@ public final class SkinRenderer3D {
         Matrix matrix = new Matrix();
         Path clip = new Path();
         float scale = texture.getWidth() / 64f;
+        float capeScaleU = cape == null ? 1f : cape.getWidth() / 64f;
+        float capeScaleV = cape == null ? 1f : cape.getHeight() / 32f;
         for (Face face : order) {
             // Cull faces pointing away from the camera; dot(normal, face - camera) < 0 means
             // the face normal points toward the camera, i.e. it is visible. The old test was
@@ -206,8 +237,10 @@ public final class SkinRenderer3D {
             clip.close();
             canvas.save();
             canvas.clipPath(clip);
-            float[] src = {face.u0 * scale, face.v0 * scale, face.u1 * scale, face.v0 * scale,
-                    face.u1 * scale, face.v1 * scale, face.u0 * scale, face.v1 * scale};
+            float su = face.isCape ? capeScaleU : scale;
+            float sv = face.isCape ? capeScaleV : scale;
+            float[] src = {face.u0 * su, face.v0 * sv, face.u1 * su, face.v0 * sv,
+                    face.u1 * su, face.v1 * sv, face.u0 * su, face.v1 * sv};
             matrix.reset();
             if (matrix.setPolyToPoly(src, 0, quad, 0, 4)) {
                 ColorMatrix colorMatrix = new ColorMatrix(new float[]{
@@ -254,6 +287,26 @@ public final class SkinRenderer3D {
                     uvs[i][0], uvs[i][1], uvs[i][2], uvs[i][3],
                     normals[i][0], normals[i][1], normals[i][2]));
         }
+    }
+
+    /**
+     * A flat sheet standing along the x axis at {@code z}, from {@code y0} up to {@code y1}: two
+     * faces, one looking away from the body ({@code outer}) and one looking at it ({@code inner}).
+     * The cape is such a sheet.
+     */
+    private static void addSheet(java.util.List<Face> faces,
+                                 float x0, float x1, float y0, float y1, float z,
+                                 float[] outer, float[] inner) {
+        faces.add(new Face(
+                new float[]{x0, y1, z}, new float[]{x1, y1, z},
+                new float[]{x1, y0, z}, new float[]{x0, y0, z},
+                outer[0], outer[1], outer[2], outer[3],
+                0f, 0f, -1f, true));
+        faces.add(new Face(
+                new float[]{x1, y1, z}, new float[]{x0, y1, z},
+                new float[]{x0, y0, z}, new float[]{x1, y0, z},
+                inner[0], inner[1], inner[2], inner[3],
+                0f, 0f, 1f, true));
     }
 
     /** Second layer: like addBox but each face grows outward by {@code inflate} units. */

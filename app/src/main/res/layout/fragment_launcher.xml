@@ -37,41 +37,7 @@
             android:textSize="9sp"
             tools:text="b2279e9" />
 
-        <!-- What the in-game overlay did last session, and the one permission it needs. Shown on
-             the home screen rather than behind a tap: the overlay's failure is silent, and the
-             player should not have to hunt for a report to say what happened. -->
-        <TextView
-            android:id="@+id/home_overlay_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="5dp"
-            android:alpha="0.55"
-            android:textColor="@color/ui_text"
-            android:textSize="9sp"
-            tools:text="Overlay: sub-window" />
 
-        <LinearLayout
-            android:id="@+id/home_overlay_permission"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_pill_outline"
-            android:clickable="true"
-            android:focusable="true"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/home_overlay_permission"
-                android:textColor="@color/ui_text"
-                android:textSize="11sp" />
-        </LinearLayout>
 
         <TextView
             android:id="@+id/hero_instance_name"

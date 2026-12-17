@@ -41,6 +41,9 @@ public final class RustPrepareService extends Service {
     private static final int NOTIFICATION_ID = 4401;
 
     private final AtomicBoolean mRunning = new AtomicBoolean(false);
+    /** Raised per loop: a loop that is no longer the current one stops at its next report. */
+    private final java.util.concurrent.atomic.AtomicInteger mLoop =
+            new java.util.concurrent.atomic.AtomicInteger();
     private volatile boolean mNativeLoaded;
 
     private static native void nativeStartPrepare(
@@ -63,6 +66,7 @@ public final class RustPrepareService extends Service {
                     nativeCancelPrepare();
                 } catch (Throwable ignored) {}
             }
+            mLoop.incrementAndGet();
             mRunning.set(false);
             broadcast("cancelled", 0, "Rust download cancelled");
             stopForegroundCompat();
@@ -71,13 +75,16 @@ public final class RustPrepareService extends Service {
         }
 
         startForegroundCompat(0, getString(R.string.rust_preparing_starting));
-        if (mRunning.compareAndSet(false, true)) {
-            new Thread(this::runPrepareLoop, "RustPrepareLoop").start();
-        }
+        // Reported before the native library loads: the launcher measures the preparation by
+        // these reports, and a slow device may take a while to copy the preparer's bundle.
+        broadcast("starting", 0, getString(R.string.rust_preparing_starting));
+        int loop = mLoop.incrementAndGet();
+        mRunning.set(true);
+        new Thread(() -> runPrepareLoop(loop), "RustPrepareLoop-" + loop).start();
         return START_NOT_STICKY;
     }
 
-    private void runPrepareLoop() {
+    private void runPrepareLoop(int loop) {
         try {
             if (!loadNative()) {
                 broadcast("failed", 0, "Rust native library is unavailable");
@@ -93,7 +100,7 @@ public final class RustPrepareService extends Service {
                     nativeLibDir != null ? nativeLibDir : "",
                     resourcesDir.getAbsolutePath());
 
-            while (mRunning.get()) {
+            while (mRunning.get() && mLoop.get() == loop) {
                 String raw = nativePollPrepare();
                 if (raw == null) raw = "idle|0|Working...";
                 String[] parts = raw.split("\\|", 3);
@@ -126,9 +133,12 @@ public final class RustPrepareService extends Service {
             Log.e(TAG, "Background Rust preparation failed", t);
             broadcast("failed", 0, t.getMessage() != null ? t.getMessage() : "Preparation failed");
         } finally {
-            mRunning.set(false);
-            stopForegroundCompat();
-            stopSelf();
+            // A newer loop owns the notification now; this one leaves it alone.
+            if (mLoop.get() == loop) {
+                mRunning.set(false);
+                stopForegroundCompat();
+                stopSelf();
+            }
         }
     }
 

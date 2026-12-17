@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.view.PixelCopy;
 import android.view.SurfaceView;
 import android.view.TextureView;
+import android.view.Window;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -48,6 +49,35 @@ public final class ScreenshotSaver {
     private static final Executor SAVE_EXECUTOR = Executors.newSingleThreadExecutor();
 
     private ScreenshotSaver() {}
+
+    /**
+     * A screenshot of a window that is not the caller's: the Rust edition's menu is a screen of
+     * its own, so the game's window sits behind it and holds the frame to save.
+     */
+    public static void captureWindowAndSave(@NonNull Activity activity, @NonNull Window window,
+                                            @NonNull Callback callback) {
+        Handler main = new Handler(Looper.getMainLooper());
+        View decor = window.getDecorView();
+        int w = Math.max(1, decor.getWidth());
+        int h = Math.max(1, decor.getHeight());
+        Bitmap candidate = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        AtomicBoolean done = new AtomicBoolean(false);
+        try {
+            PixelCopy.request(window, new Rect(0, 0, w, h), candidate, result -> {
+                if (done.compareAndSet(false, true)) {
+                    if (result == PixelCopy.SUCCESS) {
+                        saveAsync(activity, candidate, callback, main);
+                    } else {
+                        candidate.recycle();
+                        saveAsync(activity, drawDecor(activity), callback, main);
+                    }
+                }
+            }, main);
+        } catch (Throwable t) {
+            candidate.recycle();
+            saveAsync(activity, drawDecor(activity), callback, main);
+        }
+    }
 
     public static void captureAndSave(@NonNull Activity activity, @Nullable View gameSurface, @NonNull Callback callback) {
         Handler main = new Handler(Looper.getMainLooper());

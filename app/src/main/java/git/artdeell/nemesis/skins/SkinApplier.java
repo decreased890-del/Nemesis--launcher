@@ -38,44 +38,45 @@ import git.artdeell.nemesis.utils.FileUtils;
 
 /**
  * Puts a skin or a cape on the selected account.
- * Microsoft accounts upload skins to Mojang, while capes (and Ely.by / Offline skins & capes)
- * are equipped seamlessly inside the launcher for both Rust (wardrobe, local skin fallback +
- * wavy cape) and Java (CustomSkinLoader).
+ * Microsoft accounts upload skins to Mojang, while Ely.by / Offline skins — and capes on every
+ * account — are equipped inside the launcher for both Rust (wardrobe, local skin and cape
+ * files beside options.txt) and Java (CustomSkinLoader).
  */
 public class SkinApplier {
     private static final String SKIN_UPLOAD_URL = "https://api.minecraftservices.com/minecraft/profile/skins";
     private static final String CUSTOM_SKIN_LOADER = "CustomSkinLoader";
-    public static final String RUST_CAPE_FILE = "nemesis-cape.png";
     /** The skin file the Rust edition reads from `skins/` (the global fallback choice, see SkinChoice). */
     public static final String RUST_SKIN_FILE = "nemesis-skin.png";
+    /** The cape file the Rust edition reads beside options.txt (its wardrobe takes it from there). */
+    public static final String RUST_CAPE_FILE = "nemesis-cape.png";
+    /** The cape's own model part, which the game hides every cape without. */
+    private static final String CAPE_MODEL_PART = "modelPart_cape";
 
     /** Called on the main thread when the operation is over. */
     public interface Callback {
         /**
-         * @param success true when the skin or cape was applied
+         * @param success true when the skin was applied
          * @param message a string resource to show as a toast, 0 for none
          * @param accountName name of the account the message refers to, may be null
          */
         void onResult(boolean success, int message, String accountName);
     }
 
-    public static void apply(Context context, byte[] png, boolean slim, boolean cape, Callback callback) {
+    public static void apply(Context context, byte[] png, boolean slim, Callback callback) {
         Context applicationContext = context.getApplicationContext();
         NemesisApplication.sExecutorService.execute(() -> {
             try {
-                byte[] texture = cape ? capeTexture(png) : png;
                 Account account = Accounts.getCurrent();
                 if (account == null) {
                     post(callback, false, R.string.skins_no_account, null);
                     return;
                 }
-                if (account.authType == AuthType.MICROSOFT && !cape) {
-                    uploadToMicrosoft(account, texture, slim);
+                if (account.authType == AuthType.MICROSOFT) {
+                    uploadToMicrosoft(account, png, slim);
                     post(callback, true, R.string.skins_applied_toast, account.username);
                 } else {
-                    applyLocal(applicationContext, account, texture, slim, cape);
-                    post(callback, true, cape ? R.string.capes_applied_local_toast : R.string.skins_applied_local_toast,
-                            account.username);
+                    applyLocal(applicationContext, account, png, slim);
+                    post(callback, true, R.string.skins_applied_local_toast, account.username);
                 }
             } catch (Exception e) {
                 Tools.showErrorRemote(applicationContext.getString(R.string.skins_upload_failed), e);
@@ -84,29 +85,68 @@ public class SkinApplier {
         });
     }
 
-    /**
-     * The game plays a cape as a single texture in the usual 64x32 layout (its multiples keep the
-     * layout too). The cape library hands out animated sprite sheets — frames stacked one under
-     * the other — and a stacked file is not a valid cape: stacked ghost frames stretched over the
-     * cape UVs. The first frame of the sheet is a proper cape texture, so that is what is stored.
-     */
-    private static byte[] capeTexture(byte[] png) {
-        SkinTexture.Frames frames = SkinTexture.decode(png, true);
-        if (frames == null || frames.bitmaps.length == 0) return png;
-        if (frames.bitmaps.length == 1) {
-            frames.bitmaps[0].recycle();
-            return png;
-        }
-        Bitmap first = frames.bitmaps[0];
-        try {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            first.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
-            return outputStream.toByteArray();
-        } finally {
-            for (Bitmap frame : frames.bitmaps) {
-                if (frame != null && !frame.isRecycled()) frame.recycle();
+    /** Equips a cape on the selected account: a local file on every account type. */
+    public static void applyCape(Context context, byte[] png, Callback callback) {
+        Context applicationContext = context.getApplicationContext();
+        NemesisApplication.sExecutorService.execute(() -> {
+            try {
+                Account account = Accounts.getCurrent();
+                if (account == null) {
+                    post(callback, false, R.string.skins_no_account, null);
+                    return;
+                }
+                byte[] texture = png;
+                File directory = new File(Tools.DIR_DATA, "skins");
+                FileUtils.ensureDirectory(directory);
+                File stored = new File(directory, account.getStorageKey() + "_cape.png");
+                try (FileOutputStream outputStream = new FileOutputStream(stored)) {
+                    outputStream.write(texture);
+                }
+                syncCapeBytesToRust(applicationContext, texture);
+                writeCapeForJava(account, stored);
+                post(callback, true, R.string.capes_applied_local_toast, account.username);
+            } catch (Exception e) {
+                Tools.showErrorRemote(applicationContext.getString(R.string.skins_upload_failed), e);
+                post(callback, false, 0, null);
             }
-        }
+        });
+    }
+
+    /** Takes the cape off the selected account, in the launcher and in both editions. */
+    public static void removeCape(Context context, Callback callback) {
+        Context applicationContext = context.getApplicationContext();
+        NemesisApplication.sExecutorService.execute(() -> {
+            try {
+                Account account = Accounts.getCurrent();
+                if (account == null) {
+                    post(callback, false, R.string.skins_no_account, null);
+                    return;
+                }
+                File stored = capeFile(account);
+                if (stored.isFile()) //noinspection ResultOfMethodCallIgnored
+                    stored.delete();
+                for (File dir : rustPlayerDirs(applicationContext)) {
+                    removeRustCapeFile(dir);
+                }
+                File gameDirectory = gameDirectory();
+                if (gameDirectory != null) {
+                    File cape = new File(new File(gameDirectory, CUSTOM_SKIN_LOADER), "capes/"
+                            + account.username + ".png");
+                    if (cape.isFile()) //noinspection ResultOfMethodCallIgnored
+                        cape.delete();
+                }
+                post(callback, true, R.string.capes_removed_toast, account.username);
+            } catch (Exception e) {
+                Tools.showErrorRemote(applicationContext.getString(R.string.skins_upload_failed), e);
+                post(callback, false, 0, null);
+            }
+        });
+    }
+
+    /** The cape the selected account wears, or null when it wears none. */
+    public static File capeFile(Account account) {
+        return account == null ? null
+                : new File(new File(Tools.DIR_DATA, "skins"), account.getStorageKey() + "_cape.png");
     }
 
     private static void post(Callback callback, boolean success, int message, String accountName) {
@@ -123,35 +163,31 @@ public class SkinApplier {
         }
     }
 
-    private static void applyLocal(Context context, Account account, byte[] png, boolean slim, boolean cape) throws IOException {
+    private static void applyLocal(Context context, Account account, byte[] png, boolean slim) throws IOException {
         File directory = new File(Tools.DIR_DATA, "skins");
         FileUtils.ensureDirectory(directory);
         String key = account.getStorageKey();
-        File stored = new File(directory, key + (cape ? "_cape" : "") + ".png");
+        File stored = new File(directory, key + ".png");
         try (FileOutputStream outputStream = new FileOutputStream(stored)) {
             outputStream.write(png);
         }
-        if (!cape) {
-            try (FileOutputStream outputStream = new FileOutputStream(new File(directory, key + ".model"))) {
-                outputStream.write((slim ? "slim" : "classic").getBytes(StandardCharsets.UTF_8));
-            }
-            account.setSkinFaceFromTexture(BitmapFactory.decodeByteArray(png, 0, png.length));
-            // The Rust edition reads a global fallback skin from `skins/` (per-account wardrobe
-            // choices made in-game take precedence over this one). Best effort: a failure here
-            // must not fail the skin apply itself.
-            try {
-                syncSkinBytesToRust(context, png, slim);
-            } catch (Throwable t) {
-                android.util.Log.w("SkinApplier", "Could not sync equipped skin to Rust", t);
-            }
-        } else {
-            syncCapeBytesToRust(context, png);
+        try (FileOutputStream outputStream = new FileOutputStream(new File(directory, key + ".model"))) {
+            outputStream.write((slim ? "slim" : "classic").getBytes(StandardCharsets.UTF_8));
         }
-        // CustomSkinLoader and similar mods read <game dir>/CustomSkinLoader/{skins,capes}/<name>.png
+        account.setSkinFaceFromTexture(BitmapFactory.decodeByteArray(png, 0, png.length));
+        // The Rust edition reads a global fallback skin from `skins/` (per-account wardrobe
+        // choices made in-game take precedence over this one). Best effort: a failure here
+        // must not fail the skin apply itself.
+        try {
+            syncSkinBytesToRust(context, png, slim);
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not sync equipped skin to Rust", t);
+        }
+        // CustomSkinLoader and similar mods read <game dir>/CustomSkinLoader/skins/<name>.png
         File gameDirectory = gameDirectory();
         if (gameDirectory != null) {
             File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
-            File target = new File(cslRoot, cape ? "capes" : "skins");
+            File target = new File(cslRoot, "skins");
             FileUtils.ensureDirectory(target);
             try (InputStream inputStream = new FileInputStream(stored);
                  OutputStream outputStream = new FileOutputStream(new File(target, account.username + ".png"))) {
@@ -161,7 +197,7 @@ public class SkinApplier {
         }
     }
 
-    /** Ensures CustomSkinLoader prioritizes local skins/capes equipped in-launcher. */
+    /** Ensures CustomSkinLoader prioritizes local skins equipped in-launcher. */
     private static void ensureCustomSkinLoaderConfig(File cslRoot) {
         try {
             File cfg = new File(cslRoot, "CustomSkinLoader.json");
@@ -286,31 +322,19 @@ public class SkinApplier {
         } catch (Throwable ignored) {}
     }
 
-    /** Syncs the current account's locally equipped cape (if any) into Rust's player directories. */
+    /** Syncs the current account's cape (if any) into the Rust edition's player directories. */
     public static void syncActiveCapeToRust(Context context) {
         try {
             Account account = Accounts.getCurrent();
             if (account == null) return;
-            File stored = new File(new File(Tools.DIR_DATA, "skins"), account.getStorageKey() + "_cape.png");
+            File stored = capeFile(account);
             if (stored.isFile()) {
-                byte[] raw = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
-                // Older builds stored the whole sprite sheet here; normalize to a single cape
-                // frame and heal the stored file, so the engine and CustomSkinLoader always see
-                // a valid 64x32-layout cape.
-                byte[] bytes = capeTexture(raw);
-                if (!java.util.Arrays.equals(raw, bytes)) {
-                    try {
-                        org.apache.commons.io.FileUtils.writeByteArrayToFile(stored, bytes);
-                    } catch (Throwable ignored) {
-                        // the normalized bytes are still forwarded below
-                    }
-                }
-                syncCapeBytesToRust(context, bytes);
-            } else {
-                removeRustCapeFile(context.getFilesDir());
-                removeRustCapeFile(new File(context.getFilesDir(), "starling"));
-                removeRustCapeFile(RustClientManager.sharedRustFolder(context));
-                removeRustCapeFile(RustClientManager.getActiveGameDir(context));
+                syncCapeBytesToRust(context,
+                        org.apache.commons.io.FileUtils.readFileToByteArray(stored));
+                return;
+            }
+            for (File dir : rustPlayerDirs(context)) {
+                removeRustCapeFile(dir);
             }
         } catch (Throwable ignored) {}
     }
@@ -325,11 +349,11 @@ public class SkinApplier {
 
     /**
      * The Rust engine reads a cape only at 64x32 (or the older 22x17): its {@code read_cape}
-     * rejects every other size with "A cape is 64x32 (or the older 22x17) pixels". The cape
-     * libraries hand out HD sheets — a 128x64 or larger frame is normal there — and such a file
-     * was written as it came, so the engine refused it and no cape appeared in game. The file
-     * for the engine is therefore always scaled to 64x32; the Java edition keeps the original
-     * through CustomSkinLoader, which has no such limit.
+     * rejects every other size with "A cape is 64x32 (or the older 22x17) pixels". Cape files
+     * come as HD sheets — a 128x64 or larger frame is normal — and such a file was written as it
+     * came, so the engine refused it and no cape appeared in game. The file for the engine is
+     * therefore always scaled to 64x32; the Java edition keeps the original through
+     * CustomSkinLoader, which has no such limit.
      */
     private static byte[] normalizeCapeForRust(byte[] png) {
         if (png == null) return null;
@@ -357,38 +381,53 @@ public class SkinApplier {
     }
 
     /**
-     * Every folder the Rust engine may treat as the player directory on this device.
-     *
-     * <p>The engine runs with {@code current_dir} = the shared Starling folder when the storage
-     * probe passed, otherwise the app's own files dir — and a profile appends
-     * {@code profiles/profile-<n>} to either. The launcher's own idea of the active folder only
-     * follows the shared folder, so a device that fell back to private storage (or the other way
-     * round between launches) would otherwise get a cape written where the game never looks.</p>
+     * The engine hides every cape while Options &gt; Skin Customization &gt; Cape is off, and an
+     * options.txt without the key (a fresh profile, or one the game rewrote before this existed)
+     * reads as off — the equipped cape was written to disk but never rendered. Equipping a cape
+     * means the player wants to see it, so turn the model part on before the game next reads it.
      */
-    /**
-     * What the launcher knows about the cape the Rust edition should be wearing: where the file
-     * was written, whether it is there, and at what size. The engine reads a cape only at 64x32,
-     * so the size is the difference between a cape that shows and one that is silently refused.
-     */
-    public static String capeReport(Context context) {
-        StringBuilder report = new StringBuilder();
-        for (File dir : rustPlayerDirs(context)) {
-            File cape = new File(dir, RUST_CAPE_FILE);
-            report.append(cape.getPath());
-            if (!cape.isFile()) {
-                report.append("  - missing");
-            } else {
-                report.append("  - ").append(cape.length()).append(" bytes");
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(cape.getAbsolutePath(), bounds);
-                if (bounds.outWidth > 0) {
-                    report.append(", ").append(bounds.outWidth).append("x").append(bounds.outHeight);
-                }
-            }
-            report.append('\n');
+    private static void ensureCapeModelPart(Context context) {
+        try {
+            new RustConfigStore(context).setOption(CAPE_MODEL_PART, "true");
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not enable the cape model part", t);
         }
-        return report.toString();
+    }
+
+    private static void writeCapeFile(File dir, byte[] png) throws IOException {
+        if (dir == null || png == null) return;
+        FileUtils.ensureDirectory(dir);
+        File tmp = new File(dir, RUST_CAPE_FILE + ".part");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write(png);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(new File(dir, RUST_CAPE_FILE));
+    }
+
+    private static void removeRustCapeFile(File dir) {
+        if (dir == null) return;
+        File target = new File(dir, RUST_CAPE_FILE);
+        if (target.exists()) //noinspection ResultOfMethodCallIgnored
+            target.delete();
+    }
+
+    /** CustomSkinLoader reads a cape from {@code CustomSkinLoader/capes/<name>.png}. */
+    private static void writeCapeForJava(Account account, File stored) {
+        try {
+            File gameDirectory = gameDirectory();
+            if (gameDirectory == null) return;
+            File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
+            File target = new File(cslRoot, "capes");
+            FileUtils.ensureDirectory(target);
+            try (InputStream inputStream = new FileInputStream(stored);
+                 OutputStream outputStream = new FileOutputStream(new File(target, account.username + ".png"))) {
+                IOUtils.copy(inputStream, outputStream);
+            }
+            ensureCustomSkinLoaderConfig(cslRoot);
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not write the cape for the Java edition", t);
+        }
     }
 
     static List<File> rustPlayerDirs(Context context) {
@@ -406,39 +445,6 @@ public class SkinApplier {
             if (shared != null) dirs.add(new File(shared, sub));
         }
         return dirs;
-    }
-
-    /**
-     * The engine hides every cape while Options &gt; Skin Customization &gt; Cape is off, and an
-     * options.txt without the key (a fresh profile, or one the game rewrote before this existed)
-     * reads as off — the equipped cape was written to disk but never rendered. Equipping a cape
-     * means the player wants to see it, so turn the model part on before the game next reads it.
-     */
-    private static void ensureCapeModelPart(Context context) {
-        try {
-            new RustConfigStore(context).setOption("modelPart_cape", "true");
-        } catch (Throwable t) {
-            android.util.Log.w("SkinApplier", "Could not enable the cape model part", t);
-        }
-    }
-
-    private static void writeCapeFile(File dir, byte[] png) throws IOException {
-        if (dir == null) return;
-        FileUtils.ensureDirectory(dir);
-        File target = new File(dir, RUST_CAPE_FILE);
-        File tmp = new File(dir, RUST_CAPE_FILE + ".part");
-        try (FileOutputStream fos = new FileOutputStream(tmp)) {
-            fos.write(png);
-        }
-        //noinspection ResultOfMethodCallIgnored
-        tmp.renameTo(target);
-    }
-
-    private static void removeRustCapeFile(File dir) {
-        if (dir == null) return;
-        File target = new File(dir, RUST_CAPE_FILE);
-        if (target.exists()) //noinspection ResultOfMethodCallIgnored
-            target.delete();
     }
 
     private static File gameDirectory() {

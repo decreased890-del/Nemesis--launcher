@@ -52,7 +52,7 @@ public final class RustOverlayHost implements InGameOverlayHost {
     @Nullable @Override public String applyAllScreens(boolean enabled) {
         // In-place flag edit on nemesis-touch.json: never clobbers a Rust-native profile,
         // applies on next game launch (the engine does not hot-reload it).
-        return RustAllScreens.apply(activity, activity.getApplicationContext(), enabled);
+        return RustAllScreens.apply(activity.getApplicationContext(), enabled);
     }
 
     @NonNull @Override public Class<? extends RecordingService> recordingService() {
@@ -60,7 +60,7 @@ public final class RustOverlayHost implements InGameOverlayHost {
     }
 
     @NonNull @Override public File recordingDirectory() {
-        File dir = new File(gameDirectory(), "recording");
+        File dir = new File(gameDirectory(), "recordings/rust");
         if (!dir.isDirectory()) {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
@@ -99,25 +99,35 @@ public final class RustOverlayHost implements InGameOverlayHost {
     }
 
     @NonNull @Override public Intent editControlsIntent() {
-        return new Intent(activity, CustomControlsActivity.class);
+        Intent intent = new Intent(activity, CustomControlsActivity.class);
+        // The editor is a screen of its own, in the launcher's process. Full-screen and opaque it
+        // would stop the game's activity behind it — its surface goes with it, and coming back the
+        // game is gone. Asked to keep the game behind it, the editor is translucent instead: the
+        // game is only paused, keeps its surface, and keeps drawing, as it does under the menu.
+        intent.putExtra(CustomControlsActivity.KEEP_GAME_BEHIND, true);
+        return intent;
     }
 
     /**
-     * The overlay must be a window of its own.
+     * The overlay belongs in the activity's own window.
      *
-     * <p>A NativeActivity calls {@link android.view.Window#takeSurface} in {@code onCreate}, and
-     * that call has a documented consequence: "the window's view hierarchy will no longer draw
-     * into the surface". The game owns the window's surface outright and writes its frames
-     * straight into it, so nothing added to the decor view — the overlay included — is ever
-     * composited, no matter how it is ordered or re-ordered. Views there still measure, lay out
-     * and receive touches, which is why every check says the button is on screen while the
-     * player sees nothing at all.</p>
-     *
-     * <p>So the overlay lives in a second window: the system overlay window when the player has
-     * allowed drawing over other apps, and otherwise a sub-panel of the game's window, which
-     * needs no permission. Both are separate surfaces, so the game cannot paint over them.</p>
+     * <p>The game itself draws the EXTRA OPTIONS button on its title and menu screens and asks
+     * for this menu through {@code StarlingActivity.openExtraOptions}; the menu is an activity
+     * whose window Android draws like any other, so the panel goes straight into its decor.</p>
      */
     @Override public boolean useFloatingWindow() {
+        return false;
+    }
+
+    /** The game's window, which the menu screen leaves visible behind it: a screenshot reads it. */
+    @Nullable @Override public android.view.Window captureWindow() {
+        io.github.juanluci.starling.StarlingActivity game =
+                io.github.juanluci.starling.StarlingActivity.liveInstance();
+        return game == null ? null : game.getWindow();
+    }
+
+    /** The Rust edition's pages, wherever the panel is shown. */
+    @Override public boolean useRustLayout() {
         return true;
     }
 

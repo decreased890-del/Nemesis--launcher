@@ -38,10 +38,6 @@ import java.io.File;
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
-    /** The overlay's last outcome, and the permission it needs, shown without a tap. */
-    private TextView mOverlayStatus;
-    private View mOverlayPermission;
-
     private mcVersionSpinner mVersionSpinner;
     private TextView mInstanceButton;
     private ImageButton mInstanceSettingsButton;
@@ -84,25 +80,6 @@ public class MainMenuFragment extends Fragment {
             // of "nothing changed" were guesswork because none of this was visible.
             buildTag.setOnClickListener(v -> showDiagnostics());
         }
-        mOverlayStatus = view.findViewById(R.id.home_overlay_status);
-        mOverlayPermission = view.findViewById(R.id.home_overlay_permission);
-        if (mOverlayPermission != null) {
-            mOverlayPermission.setOnClickListener(v -> {
-                try {
-                    startActivity(new android.content.Intent(
-                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:" + requireContext().getPackageName())));
-                } catch (Throwable t) {
-                    try {
-                        startActivity(new android.content.Intent(
-                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
-                    } catch (Throwable ignored) {
-                        // No settings page for this on this ROM: the in-game ask is what is left.
-                    }
-                }
-            });
-        }
-        refreshOverlayStatus();
         mName = view.findViewById(R.id.hero_instance_name);
         mMeta = view.findViewById(R.id.hero_instance_meta);
         mChipLoader = view.findViewById(R.id.home_chip_loader);
@@ -376,6 +353,7 @@ public class MainMenuFragment extends Fragment {
             requireContext().registerReceiver(mRustStateReceiver, filter);
         }
         mReceiverRegistered = true;
+        RustClientManager.prepareObserved();
     }
 
     @Override
@@ -400,31 +378,8 @@ public class MainMenuFragment extends Fragment {
         super.onResume();
         ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
         refreshMode();
-        refreshOverlayStatus();
     }
 
-    /**
-     * The overlay fails silently: it is a window the game may never put on screen. So the home
-     * screen says what happened last time — the window the overlay ended up in, or that no game
-     * session got as far as asking — and offers the one permission that makes it reliable.
-     */
-    private void refreshOverlayStatus() {
-        // The Java edition's overlay has never needed any of this: it lives in the game's own
-        // window and works. Only the Rust edition asks for a window of its own, so only it asks
-        // for the permission and reports what happened.
-        boolean rust = isRustMode();
-        if (mOverlayPermission != null) {
-            mOverlayPermission.setVisibility(rust
-                    && !android.provider.Settings.canDrawOverlays(requireContext())
-                    ? View.VISIBLE : View.GONE);
-        }
-        if (mOverlayStatus == null) return;
-        mOverlayStatus.setVisibility(rust ? View.VISIBLE : View.GONE);
-        if (!rust) return;
-        String outcome = git.artdeell.nemesis.overlay.OverlayStatus.last(requireContext());
-        mOverlayStatus.setText(getString(R.string.home_overlay_status,
-                outcome != null ? outcome : "no game session yet"));
-    }
     /** What this device is really running, for a report that can be acted on. */
     private void showDiagnostics() {
         StringBuilder report = new StringBuilder();
@@ -453,8 +408,11 @@ public class MainMenuFragment extends Fragment {
         }
         report.append("\n\n");
 
-        report.append("Cape file:\n");
-        report.append(git.artdeell.nemesis.skins.SkinApplier.capeReport(requireContext()));
+        // What the game and its menu did, in order: the one record that can say why a game that
+        // was only asked for its menu started again.
+        String trace = git.artdeell.nemesis.overlay.OverlayStatus.traceText(requireContext());
+        report.append("Game and menu trace:\n");
+        report.append(trace != null ? trace : "no game session recorded yet");
 
         new android.app.AlertDialog.Builder(requireContext())
                 .setTitle("Nemesis diagnostics")

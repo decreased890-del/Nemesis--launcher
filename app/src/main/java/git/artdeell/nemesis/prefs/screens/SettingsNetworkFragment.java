@@ -22,6 +22,6 @@ public class SettingsNetworkFragment extends SettingsBaseGlassFragment {
                 LauncherPreferences.DEFAULT_PREF.getBoolean("rustCombinedCatalog", true),
                 v -> LauncherPreferences.DEFAULT_PREF.edit().putBoolean("rustCombinedCatalog", v).apply());
         addInfoRow(root, "Mod Repositories", "Modrinth · CurseForge · Sunrise");
-        addInfoRow(root, "Skin & Cape Services", "Microsoft · Ely.by · KLauncher");
+        addInfoRow(root, "Skin Services", "Microsoft · Ely.by · KLauncher");
     }
 }

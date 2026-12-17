@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Small source tag on a cape card: a dark pill that stays readable on any artwork. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#B3141218" />
-    <stroke android:width="0.5dp" android:color="#33FFFFFF" />
-    <corners android:radius="8dp" />
-</shape>

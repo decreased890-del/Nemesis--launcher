@@ -33,8 +33,16 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 	private CropperUtils.CropperReceiver mCropperReceiver;
 	private ActivityResultLauncher<?> mCropperLauncher;
 
+	/** Asked for by the Rust edition's menu: keep the game alive behind this editor. */
+	public static final String KEEP_GAME_BEHIND = "git.artdeell.nemesis.KEEP_GAME_BEHIND";
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		if (getIntent().getBooleanExtra(KEEP_GAME_BEHIND, false)) {
+			// A translucent window keeps the activity behind this one paused rather than stopped:
+			// the Rust game keeps its surface and keeps drawing, so coming back does not lose it.
+			setTheme(R.style.Nemesis_Translucent);
+		}
 		super.onCreate(savedInstanceState);
 
 		mCropperLauncher = CropperUtils.registerCropper(this, this);

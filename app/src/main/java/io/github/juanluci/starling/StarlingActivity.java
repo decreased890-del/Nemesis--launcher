@@ -1,8 +1,8 @@
 package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
-import git.artdeell.nemesis.overlay.InGameOverlay;
-import git.artdeell.nemesis.overlay.RustOverlayHost;
+import git.artdeell.nemesis.overlay.ExtraOptionsActivity;
+
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
@@ -27,6 +27,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.CombinedVibration;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -62,6 +64,9 @@ import java.security.KeyStore;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
@@ -77,7 +82,16 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class StarlingActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
-    private InGameOverlay overlay;
+    /** The running game, for the menu screen that sits above it: its window is what a
+     * screenshot reads, since the menu's own window holds only the panel. */
+    private static WeakReference<StarlingActivity> LIVE = new WeakReference<>(null);
+
+    /** The game that is running, if it is: the Rust edition's menu asks it for its window. */
+    @androidx.annotation.Nullable
+    public static StarlingActivity liveInstance() {
+        return LIVE.get();
+    }
+
     private static final int PICK_FILE = 1;
     /** Sunrise Android's folder picked: its worlds and packs come over (SunriseImport). */
     private static final int PICK_SUNRISE = 2;
@@ -127,7 +141,7 @@ public class StarlingActivity extends NativeActivity {
             }
         }
         File ota = git.artdeell.nemesis.rust.RustClientManager.findOtaSunriseLib(this);
-        if (ota != null && ota.isFile()) {
+        if (ota != null && ota.isFile() && !engineUpdateOutOfDate(ota)) {
             try {
                 Os.setenv(GAME_LIBRARY, ota.getPath(), true);
                 System.load(ota.getPath());
@@ -159,6 +173,31 @@ public class StarlingActivity extends NativeActivity {
         } catch (UnsatisfiedLinkError e) {
             Toast.makeText(this, "Rust engine native library unavailable for this device ABI", Toast.LENGTH_LONG).show();
             finish();
+            return false;
+        }
+    }
+
+    /**
+     * Whether the engine the APK carries is newer than the downloaded one, so the download must
+     * not cover it. An engine update is downloaded for the APK that asked for it; when a newer APK
+     * is installed after that (a release with the same fix in its own engine), the download is the
+     * older code and would keep the very bug the new APK fixes — the game folder that lost the
+     * player's files, here. The APK's engine is used until an update is downloaded again, which
+     * makes the download the newer one.
+     */
+    private boolean engineUpdateOutOfDate(File ota) {
+        try {
+            String apk = getApplicationInfo().sourceDir;
+            if (apk == null) return false;
+            long apkTime = new File(apk).lastModified();
+            long otaTime = ota.lastModified();
+            if (apkTime <= 0 || otaTime <= 0) return false;
+            boolean newer = apkTime > otaTime + 60_000L;
+            if (newer) {
+                android.util.Log.i("Starling", "the APK's engine is newer than the downloaded one: using it");
+            }
+            return newer;
+        } catch (Throwable t) {
             return false;
         }
     }
@@ -209,6 +248,56 @@ public class StarlingActivity extends NativeActivity {
         });
     }
 
+    /**
+     * The EXTRA OPTIONS button on the game's own title and menu screens asks for the launcher's
+     * menu. The game draws the button itself — a NativeActivity owns its window's surface, so a
+     * view drawn over it would never appear — and the menu is a screen of its own, the one kind of
+     * window Android composites over the game. The game keeps drawing behind it: see the pause
+     * this activity answers while the menu is up.
+     */
+    public void openExtraOptions() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    // Said before the screen opens: the pause it causes must not stop the game.
+                    MENU_ABOVE.set(true);
+                    git.artdeell.nemesis.overlay.OverlayStatus.trace(StarlingActivity.this,
+                            "game: the menu was asked for");
+                    startActivity(new Intent(StarlingActivity.this, ExtraOptionsActivity.class));
+                } catch (Throwable t) {
+                    MENU_ABOVE.set(false);
+                    android.util.Log.w("starling", "Could not open the extra options menu", t);
+                }
+            }
+        });
+    }
+
+    /** The launcher's menu is above the game: it keeps drawing behind it while the menu is up. */
+    private static final AtomicBoolean MENU_ABOVE = new AtomicBoolean(false);
+
+    /** Whether the launcher's menu is above the game; the game then keeps drawing behind it. */
+    public static void menuAbove(boolean above) {
+        MENU_ABOVE.set(above);
+    }
+
+    /**
+     * The launcher's menu is going away without this activity being resumed — home or recents
+     * while it was up — so the game is paused for real: it was drawing behind the menu, and its
+     * window is about to go.
+     */
+    public void pauseGame() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    onPause();
+                } catch (Throwable t) {
+                    android.util.Log.w("starling", "Could not pause the game", t);
+                }
+            }
+        });
+    }
+
     /** Only the explicitly exported diagnostic ZIP is shared; no app data directory grant. */
     public void shareDiagnostic(final String name) {
         if (!name.matches("starling-diagnostics-[0-9]+\\.zip")) return;
@@ -227,15 +316,10 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Written first, before anything can fail: if the overlay never appears, the home screen
-        // then says whether the game got as far as asking for it, which is the difference between
-        // a window that is not drawn and code that never ran.
-        git.artdeell.nemesis.overlay.OverlayStatus.record(this, "game starting");
+        LIVE = new WeakReference<>(this);
         StartupRecovery.begin(this);
         git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyRust(this);
         boolean loaded = loadGame();
-        git.artdeell.nemesis.overlay.OverlayStatus.record(this,
-                loaded ? "engine loaded, attaching overlay" : "no engine, overlay not requested");
         // Before super.onCreate starts the game's thread, which reads it first thing.
         if (loaded) {
             onStorage(sharedFolder(this));
@@ -305,26 +389,6 @@ public class StarlingActivity extends NativeActivity {
         // so without this the overlay would start convinced it is in gameplay and never show
         // its button. Clear it before the first reader.
         git.artdeell.nemesis.game.platform.Platform.resetGrabState();
-        try {
-            overlay = new InGameOverlay(new RustOverlayHost(this));
-            overlay.attach();
-            // The window is held back until the game says it drew (see the pre-draw listener
-            // above), and the overlay lives inside that window: without this the button would
-            // only appear once the ten second fallback let the window draw. The game's own
-            // surface covers whatever the window shows meanwhile.
-            if (!drawn) {
-                decor.postDelayed(() -> { if (!drawn) showFirstFrame(); }, 400L);
-            }
-        } catch (Throwable e) {
-            git.artdeell.nemesis.overlay.OverlayStatus.record(this,
-                    "attach failed: " + e.getClass().getSimpleName());
-            android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
-            try {
-                Toast.makeText(this, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
-            } catch (Throwable ignored) {
-                // Toasts are best effort; the log line above is the record.
-            }
-        }
     }
 
     /**
@@ -346,14 +410,30 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this, "game: resumed (menu above: "
+                + MENU_ABOVE.get() + ")");
         displayPreferences.listen(true);
         displayPreferences.layout();
     }
 
     @Override
     protected void onPause() {
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this, "game: paused (menu above: "
+                + MENU_ABOVE.get() + ")");
         displayPreferences.listen(false);
         super.onPause();
+        if (MENU_ABOVE.get()) {
+            // The launcher's menu is a translucent screen above the game. Opening it pauses this
+            // activity, and the engine stops drawing the moment it is paused, so the game would
+            // freeze behind the menu. Its window and its surface are still on screen, so the game
+            // is told it is resumed again and keeps drawing; when the menu closes, the real
+            // resume follows and changes nothing it does not already do.
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (MENU_ABOVE.get()) onResume();
+                }
+            }, 80L);
+        }
     }
 
     @Override
@@ -545,9 +625,6 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (overlay != null && overlay.onActivityResult(requestCode, resultCode, data)) {
-            return;
-        }
         if (requestCode == PICK_FILE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             // The game shows the copy arriving in its inbox, then the import.
@@ -563,14 +640,8 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
-        if (overlay != null) {
-            try {
-                overlay.detach();
-            } catch (Throwable ignored) {
-                // The window is going away with the process anyway.
-            }
-            overlay = null;
-        }
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this, "game: activity destroyed (finishing: "
+                + isFinishing() + ", menu above: " + MENU_ABOVE.get() + ")");
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
@@ -852,6 +923,12 @@ public class StarlingActivity extends NativeActivity {
      * player's language: the world's mods, the launcher, the files moving); null for the default.
      */
     public void restart(String message) {
+        // Who asked for this, and why: a restart the player did not choose is the hardest kind of
+        // report to act on, and the engine only ever asks by name.
+        git.artdeell.nemesis.overlay.OverlayStatus.trace(this,
+                "game: restart asked (" + message + ") from\n"
+                        + android.util.Log.getStackTraceString(new Throwable("restart")));
+        android.util.Log.w("starling", "restart asked: " + message, new Throwable("restart"));
         Intent again = new Intent(this, LauncherActivity.class);
         again.putExtra(LauncherActivity.AFTER, android.os.Process.myPid());
         if (message != null && !message.isEmpty()) {

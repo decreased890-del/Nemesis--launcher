@@ -135,7 +135,7 @@ public class SkinMcProvider implements SkinProvider {
             if (!hasRender(window, id)) continue;
             String name = findName(window);
             SkinItem item = new SkinItem(id, name, BASE + "/api/v1/renders/skins/" + id + "/full",
-                    BASE + "/skins/" + id, false, SkinItem.SOURCE_SKINMC,
+                    BASE + "/skins/" + id, SkinItem.SOURCE_SKINMC,
                     new String[]{
                             BASE + "/api/v1/renders/skins/" + id + "/skin",
                             BASE + "/api/v1/renders/skins/" + id + "/full",

@@ -600,6 +600,7 @@ public final class WallpaperTheme {
                 || id == R.id.nav_worlds_button
                 || id == R.id.nav_booster_button
                 || id == R.id.nav_skins_button
+                || id == R.id.nav_inventory_button
                 || id == R.id.nav_controls_button
                 || id == R.id.nav_backgrounds_button
                 || id == R.id.nav_rust_core_button
@@ -695,8 +696,6 @@ public final class WallpaperTheme {
                 || id == R.id.search_mod_tab_resourcepacks
                 || id == R.id.search_mod_tab_shader
                 || id == R.id.search_mod_tab_world
-                || id == R.id.skins_tab_skins
-                || id == R.id.skins_tab_capes
                 || id == R.id.modpack_versions_segment_release
                 || id == R.id.modpack_versions_segment_beta
                 || id == R.id.modpack_versions_segment_alpha
