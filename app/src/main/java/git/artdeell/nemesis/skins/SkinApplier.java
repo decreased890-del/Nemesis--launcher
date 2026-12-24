@@ -45,6 +45,8 @@ import git.artdeell.nemesis.utils.FileUtils;
 public class SkinApplier {
     private static final String SKIN_UPLOAD_URL = "https://api.minecraftservices.com/minecraft/profile/skins";
     private static final String CUSTOM_SKIN_LOADER = "CustomSkinLoader";
+    /** The folder the mod's own load list reads local files from, inside the one above. */
+    private static final String LOCAL_SKIN = "LocalSkin";
     /** The skin file the Rust edition reads from `skins/` (the global fallback choice, see SkinChoice). */
     public static final String RUST_SKIN_FILE = "nemesis-skin.png";
     /** The cape file the Rust edition reads beside options.txt (its wardrobe takes it from there). */
@@ -130,10 +132,7 @@ public class SkinApplier {
                 }
                 File gameDirectory = gameDirectory();
                 if (gameDirectory != null) {
-                    File cape = new File(new File(gameDirectory, CUSTOM_SKIN_LOADER), "capes/"
-                            + account.username + ".png");
-                    if (cape.isFile()) //noinspection ResultOfMethodCallIgnored
-                        cape.delete();
+                    removeCapeForJava(new File(gameDirectory, CUSTOM_SKIN_LOADER), account);
                 }
                 post(callback, true, R.string.capes_removed_toast, account.username);
             } catch (Exception e) {
@@ -183,11 +182,13 @@ public class SkinApplier {
         } catch (Throwable t) {
             android.util.Log.w("SkinApplier", "Could not sync equipped skin to Rust", t);
         }
-        // CustomSkinLoader and similar mods read <game dir>/CustomSkinLoader/skins/<name>.png
+        // CustomSkinLoader reads <game dir>/CustomSkinLoader/LocalSkin/skins/<name>.png: a
+        // load list entry's path is relative to the CustomSkinLoader folder, and that is the
+        // folder its own LocalSkin entry names. Written one level up, the file was never read.
         File gameDirectory = gameDirectory();
         if (gameDirectory != null) {
             File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
-            File target = new File(cslRoot, "skins");
+            File target = new File(new File(cslRoot, LOCAL_SKIN), "skins");
             FileUtils.ensureDirectory(target);
             try (InputStream inputStream = new FileInputStream(stored);
                  OutputStream outputStream = new FileOutputStream(new File(target, account.username + ".png"))) {
@@ -197,25 +198,138 @@ public class SkinApplier {
         }
     }
 
-    /** Ensures CustomSkinLoader prioritizes local skins equipped in-launcher. */
+    /**
+     * Makes the mod read the files written above, keeping every source the player configured.
+     *
+     * <p>An entry's paths are relative to the {@code CustomSkinLoader} folder, so the list must
+     * name {@code LocalSkin/skins/…} and not {@code CustomSkinLoader/skins/…}: the latter points
+     * at a folder inside the one the mod reads and never finds a file. Earlier builds wrote
+     * exactly that, together with an {@code "enable"} key this mod has no field for, and gave up
+     * on any config that already existed — so a player who had ever run the game kept a config
+     * that could not load the launcher's cape. Both are repaired here; the mod's own defaults for
+     * the other sources are added only when missing.</p>
+     */
     private static void ensureCustomSkinLoaderConfig(File cslRoot) {
         try {
             File cfg = new File(cslRoot, "CustomSkinLoader.json");
-            if (cfg.exists()) return;
-            String json = "{\n"
-                    + "  \"enable\": true,\n"
-                    + "  \"enableDynamicSkull\": true,\n"
-                    + "  \"enableTransparentSkin\": true,\n"
-                    + "  \"loadlist\": [\n"
-                    + "    {\"name\": \"LocalSkin\", \"type\": \"Legacy\", \"skin\": \"CustomSkinLoader/skins/{USERNAME}.png\", \"cape\": \"CustomSkinLoader/capes/{USERNAME}.png\"},\n"
-                    + "    {\"name\": \"ElyBy\", \"type\": \"ElyByAPI\"},\n"
-                    + "    {\"name\": \"Mojang\", \"type\": \"MojangAPI\"}\n"
-                    + "  ]\n"
-                    + "}\n";
-            try (FileOutputStream fos = new FileOutputStream(cfg)) {
-                fos.write(json.getBytes(StandardCharsets.UTF_8));
+            org.json.JSONObject root = null;
+            if (cfg.isFile()) {
+                try {
+                    root = new org.json.JSONObject(
+                            org.apache.commons.io.FileUtils.readFileToString(cfg, StandardCharsets.UTF_8));
+                } catch (Throwable broken) {
+                    // Unreadable: replaced below with a list that at least loads the local files.
+                    android.util.Log.w("SkinApplier", "Rewriting an unreadable CustomSkinLoader.json", broken);
+                }
             }
-        } catch (Throwable ignored) {}
+            if (root == null) root = new org.json.JSONObject();
+            org.json.JSONArray loadlist = root.optJSONArray("loadlist");
+            if (loadlist == null) {
+                loadlist = new org.json.JSONArray();
+                root.put("loadlist", loadlist);
+            }
+            boolean local = false;
+            for (int i = 0; i < loadlist.length(); i++) {
+                org.json.JSONObject entry = loadlist.optJSONObject(i);
+                if (entry == null || !LOCAL_SKIN.equals(entry.optString("name"))) continue;
+                // Kept only when it names exactly the files written above. An entry from an
+                // older build names `CustomSkinLoader/...`, which the mod resolves inside its own
+                // folder, and one from a build that wrote it one level up names nothing at all:
+                // either way it would point at a file that is not there.
+                local = (LOCAL_SKIN + "/skins/{USERNAME}.png").equals(entry.optString("skin"))
+                        && (LOCAL_SKIN + "/capes/{USERNAME}.png").equals(entry.optString("cape"));
+                if (!local) loadlist.remove(i);
+                break;
+            }
+            if (!local) {
+                // The mod's own entry for local files, with the paths its LocalSkin profile
+                // uses (see LegacyLoader.LocalSkin): relative to the CustomSkinLoader folder.
+                org.json.JSONObject first = new org.json.JSONObject();
+                first.put("name", LOCAL_SKIN);
+                first.put("type", "Legacy");
+                first.put("checkPNG", false);
+                first.put("model", "auto");
+                first.put("skin", LOCAL_SKIN + "/skins/{USERNAME}.png");
+                first.put("cape", LOCAL_SKIN + "/capes/{USERNAME}.png");
+                first.put("elytra", LOCAL_SKIN + "/elytras/{USERNAME}.png");
+                // First, not last: sources are asked in list order and the first that answers
+                // wins, so a cape equipped in the launcher must outrank the account's own.
+                // Rebuilt rather than inserted — JSONArray.put(int, object) replaces.
+                org.json.JSONArray ordered = new org.json.JSONArray();
+                ordered.put(first);
+                for (int i = 0; i < loadlist.length(); i++) {
+                    org.json.JSONObject other = loadlist.optJSONObject(i);
+                    if (other != null) ordered.put(other);
+                }
+                loadlist = ordered;
+                root.put("loadlist", loadlist);
+                // The account's own skin and cape, for when the launcher has none equipped.
+                // A source the player already listed is not added twice.
+                for (String name : new String[]{"ElyBy", "Mojang"}) {
+                    boolean present = false;
+                    for (int i = 0; i < loadlist.length(); i++) {
+                        org.json.JSONObject other = loadlist.optJSONObject(i);
+                        if (other != null && name.equals(other.optString("name"))) {
+                            present = true;
+                            break;
+                        }
+                    }
+                    if (present) continue;
+                    org.json.JSONObject entry = new org.json.JSONObject();
+                    // Only the name is needed: the mod fills in the loader type and its roots
+                    // from its own profile of that name (Config.updateLoadlist).
+                    entry.put("name", name);
+                    loadlist.put(entry);
+                }
+            }
+            // Keys the mod does not know: `enable` was never one of its fields, cape loading is.
+            root.remove("enable");
+            root.remove("enableDynamicSkull");
+            if (!root.has("enableCape")) root.put("enableCape", true);
+            if (!root.has("enableTransparentSkin")) root.put("enableTransparentSkin", true);
+            // What an older build wrote where no load list entry could find it: moved into
+            // LocalSkin, so a cape equipped before this build keeps showing after the update.
+            for (String kind : new String[]{"capes", "skins", "elytras"}) {
+                migratePngs(new File(cslRoot, kind), new File(new File(cslRoot, LOCAL_SKIN), kind));
+            }
+            File part = new File(cslRoot, "CustomSkinLoader.json.part");
+            try (FileOutputStream fos = new FileOutputStream(part)) {
+                fos.write(root.toString(4).getBytes(StandardCharsets.UTF_8));
+                fos.write('\n');
+            }
+            //noinspection ResultOfMethodCallIgnored
+            part.renameTo(cfg);
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not write CustomSkinLoader.json", t);
+        }
+    }
+
+    /**
+     * Moves the textures of an older build's folder to where the load list looks for them.
+     * A file already in {@code to} wins, so a copy written just now is never overwritten.
+     */
+    private static void migratePngs(File from, File to) {
+        File[] files = from.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (!file.isFile() || !file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) continue;
+            File moved = new File(to, file.getName());
+            if (!moved.isFile()) {
+                try {
+                    FileUtils.ensureDirectory(to);
+                    if (!file.renameTo(moved)) {
+                        org.apache.commons.io.FileUtils.copyFile(file, moved);
+                        //noinspection ResultOfMethodCallIgnored
+                        file.delete();
+                    }
+                } catch (Throwable t) {
+                    android.util.Log.w("SkinApplier", "Could not move " + file + " to " + to, t);
+                    continue;
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
+        }
     }
 
     /** Syncs the current account's locally equipped skin (if any) into Rust's player directories. */
@@ -331,10 +445,17 @@ public class SkinApplier {
             if (stored.isFile()) {
                 syncCapeBytesToRust(context,
                         org.apache.commons.io.FileUtils.readFileToByteArray(stored));
+                // Also the Java edition's copy, so a cape equipped before this build shows
+                // there too instead of waiting for the player to equip it again.
+                writeCapeForJava(account, stored);
                 return;
             }
             for (File dir : rustPlayerDirs(context)) {
                 removeRustCapeFile(dir);
+            }
+            File gameDirectory = gameDirectory();
+            if (gameDirectory != null) {
+                removeCapeForJava(new File(gameDirectory, CUSTOM_SKIN_LOADER), account);
             }
         } catch (Throwable ignored) {}
     }
@@ -412,13 +533,20 @@ public class SkinApplier {
             target.delete();
     }
 
-    /** CustomSkinLoader reads a cape from {@code CustomSkinLoader/capes/<name>.png}. */
+    /** Deletes the cape the Java edition would still wear. */
+    private static void removeCapeForJava(File cslRoot, Account account) {
+        File cape = new File(new File(new File(cslRoot, LOCAL_SKIN), "capes"), account.username + ".png");
+        if (cape.isFile()) //noinspection ResultOfMethodCallIgnored
+            cape.delete();
+    }
+
+    /** CustomSkinLoader reads a cape from {@code CustomSkinLoader/LocalSkin/capes/<name>.png}. */
     private static void writeCapeForJava(Account account, File stored) {
         try {
             File gameDirectory = gameDirectory();
             if (gameDirectory == null) return;
             File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
-            File target = new File(cslRoot, "capes");
+            File target = new File(new File(cslRoot, LOCAL_SKIN), "capes");
             FileUtils.ensureDirectory(target);
             try (InputStream inputStream = new FileInputStream(stored);
                  OutputStream outputStream = new FileOutputStream(new File(target, account.username + ".png"))) {
