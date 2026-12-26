@@ -107,7 +107,10 @@ public final class WallpaperTheme {
                 || id == R.id.dash_card_screenshots
                 || id == R.id.nav_dock || id == R.id.nav_rail || id == R.id.nav_rail_back
                 || id == R.id.nav_rail_scroll || id == R.id.nav_rail_rust
-                || id == R.id.nav_rail_settings || id == R.id.instance_rail_items) {
+                || id == R.id.nav_rail_settings || id == R.id.instance_rail_items
+                // Screen panels are glass in the approved comp, not wallpaper-tinted slabs.
+                || id == R.id.instance_list_panel || id == R.id.settings_tabs_box
+                || id == R.id.inst_header || id == R.id.modpack_versions_list) {
             return true;
         }
         for (int dockId : DOCK_ITEM_IDS) {

@@ -1,2 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item><shape android:shape="rectangle"><solid android:color="#BF0A0C10"/><stroke android:width="1dp" android:color="#33FFFFFF"/><corners android:radius="7dp"/></shape></item><item android:drawable="@drawable/ic_ui_chevron_down" android:gravity="end|center_vertical" android:right="9dp" android:width="8dp" android:height="5dp"/></layer-list>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#B3000000" />
+            <stroke android:width="1dp" android:color="#2EFFFFFF" />
+            <corners android:radius="9dp" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/ic_ui_chevron_down"
+        android:gravity="end|center_vertical"
+        android:right="9dp"
+        android:width="8dp"
+        android:height="5dp" />
+</layer-list>

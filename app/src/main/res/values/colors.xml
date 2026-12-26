@@ -43,12 +43,12 @@
     <color name="text_disabled">#4DFFFFFF</color>
 
     <!-- Legacy aliases keep every layout/drawable on the glass theme. -->
-    <color name="nemesis_green">@color/nemesis_amber</color>
-    <color name="nemesis_green_light">@color/nemesis_amber_light</color>
-    <color name="nemesis_green_dark">@color/nemesis_amber_dark</color>
-    <color name="nemesis_green_faint">@color/nemesis_amber_faint</color>
-    <color name="nemesis_green_soft">@color/nemesis_amber_soft</color>
-    <color name="minebutton_color">@color/nemesis_amber</color>
+    <color name="nemesis_green">#5BD46B</color>
+    <color name="nemesis_green_light">#71E283</color>
+    <color name="nemesis_green_dark">#41BE52</color>
+    <color name="nemesis_green_faint">#335BD46B</color>
+    <color name="nemesis_green_soft">#405BD46B</color>
+    <color name="minebutton_color">@color/nemesis_green</color>
     <color name="minebutton_secondary">#33FFFFFF</color>
     <color name="divider">#1FFFFFFF</color>
     <color name="icon_outline_color">#E6FFFFFF</color>

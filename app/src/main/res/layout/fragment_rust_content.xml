@@ -166,7 +166,7 @@
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:text="@string/instance_add_worlds"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/on_launch_green"
             android:textSize="11.5sp" />
     </LinearLayout>
 

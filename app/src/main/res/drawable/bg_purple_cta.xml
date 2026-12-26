@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Historical name: primary actions are green in the approved design. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
-        android:angle="0"
-        android:startColor="#9C7DFF"
-        android:endColor="#7C5DFA" />
+        android:angle="270"
+        android:startColor="#71E283"
+        android:endColor="#41BE52" />
     <corners android:radius="10dp" />
 </shape>
