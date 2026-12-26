@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Select Instance" modal: a glass panel over the home artwork. -->
+<!-- Instances: the library page, a full sheet of glass over the home artwork. -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -9,9 +9,10 @@
     <LinearLayout
         android:id="@+id/instance_list_panel"
         style="@style/Nemesis.Ui.Panel"
-        android:layout_width="300dp"
-        android:layout_height="236dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:layout_gravity="center"
+        android:layout_margin="10dp"
         android:orientation="vertical"
         android:padding="12dp">
 
@@ -22,7 +23,7 @@
             android:orientation="horizontal">
 
             <TextView
-                style="@style/Nemesis.Ui.DialogTitle"
+                style="@style/Nemesis.Ui.ScreenTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"

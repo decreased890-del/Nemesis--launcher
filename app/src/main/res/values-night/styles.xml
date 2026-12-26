@@ -287,6 +287,8 @@
         <item name="android:paddingEnd">8dp</item>
         <item name="android:textColor">@color/ui_settings_tab_text</item>
         <item name="android:textSize">10sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.08</item>
     </style>
 
     <!-- Create-instance loader tile. -->

@@ -9,6 +9,15 @@
     android:paddingTop="8dp"
     android:paddingEnd="12dp"
     android:paddingBottom="10dp">
+    <!-- Screen header: the approved caps title, the rail already carries the back chevron. -->
+    <TextView
+        style="@style/Nemesis.Ui.ScreenTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:letterSpacing="0.14"
+        android:text="@string/nav_label_rust_core" />
+
 
     <!-- Header -->
     <LinearLayout

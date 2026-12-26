@@ -151,7 +151,11 @@
 
     <style name="Nemesis.Ui.Button.Outline">
         <item name="android:background">@drawable/bg_pill_outline</item>
-        <item name="android:textColor">@color/ui_text</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.08</item>
+        <!-- Secondary actions are teal links in the approved comp. -->
+        <item name="android:textColor">@color/dash_link</item>
     </style>
 
     <style name="Nemesis.Ui.Button.Grey">

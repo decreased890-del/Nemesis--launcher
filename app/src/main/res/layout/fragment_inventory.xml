@@ -8,6 +8,15 @@
     android:paddingStart="@dimen/launcher_content_margin"
     android:paddingTop="18dp"
     android:paddingEnd="@dimen/launcher_content_margin">
+    <!-- Screen header: the approved caps title, the rail already carries the back chevron. -->
+    <TextView
+        style="@style/Nemesis.Ui.ScreenTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:letterSpacing="0.14"
+        android:text="@string/nav_label_inventory" />
+
 
     <TextView
         android:id="@+id/inventory_title"
