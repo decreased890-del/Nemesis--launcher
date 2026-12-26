@@ -378,6 +378,12 @@
     </style>
 
     <!-- Dashboard card: a raised slab of glass. -->
+    <!--
+        Base for the dashboard type scale. The dotted names below inherit from it implicitly, and
+        the empty parent keeps them from dragging in a framework style.
+    -->
+    <style name="Nemesis.Dash" parent="" />
+
     <style name="Nemesis.Dash.Card">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
