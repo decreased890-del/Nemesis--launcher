@@ -126,7 +126,7 @@ public class MainMenuFragment extends Fragment {
             mEntrancePlayed = true;
             playEntranceAnimations(view);
         }
-        rebuildLibrary();
+        refreshRail();
         WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
     }
 
