@@ -297,14 +297,22 @@ def patch_touch_controls(root: Path) -> None:
         '        if name == "mouse.virtual.toggle" {',
     )
 
-    # 1b. Raise custom button cap from 32 -> 64 and keep Control::Move / Joystick Active Zone
-    #     completely hidden & disabled whenever Move is AlwaysHidden (2) or custom buttons drive HUD.
+    # 1b. Custom button cap: starling <= 0.9.2 hard-coded truncate(32); v0.9.3 upstream already
+    #     ships `MOST_CUSTOM_BUTTONS = 64` (release notes: "hold up to 64 buttons"). Raise it only
+    #     when the old literal is still present, otherwise require upstream to be at >= 64.
+    #     Also keep Control::Move / Joystick Active Zone completely hidden & disabled whenever
+    #     Move is AlwaysHidden (2) or custom buttons drive HUD.
     layout_rs = root / "crates/sunrise-client-render/src/android_controls/layout.rs"
-    replace_exact(
-        layout_rs,
-        '        self.custom_buttons.truncate(32);',
-        '        self.custom_buttons.truncate(64);',
-    )
+    layout_text = layout_rs.read_text(encoding="utf-8")
+    if "        self.custom_buttons.truncate(32);" in layout_text:
+        replace_exact(
+            layout_rs,
+            '        self.custom_buttons.truncate(32);',
+            '        self.custom_buttons.truncate(64);',
+        )
+    else:
+        if not re.search(r"MOST_CUSTOM_BUTTONS: usize = (6[4-9]|[7-9]\d|\d{3,})\b", layout_text):
+            raise RuntimeError("layout.rs: neither truncate(32) nor MOST_CUSTOM_BUTTONS >= 64 found")
 
     editor_rs = root / "crates/sunrise-client-render/src/android_controls/editor.rs"
     replace_exact(
@@ -358,10 +366,17 @@ def patch_touch_controls(root: Path) -> None:
         '        let btn_hud_scale = if keep_visible { 1.0 } else { hud_scale };\n'
         '        let alpha = (p.opacity.clamp(0.0, 1.0) * btn_hud_scale).clamp(0.0, 1.0);',
     )
+    # v0.9.3 wraps this call across lines and colours through `p.label_color(text_c)`.
     replace_exact(
         ctrl_ui_rs,
-        '        let fg_col = color::with_alpha(text_c, (alpha.max(0.75) * hud_scale).clamp(0.0, 1.0));',
-        '        let fg_col = color::with_alpha(text_c, (alpha.max(0.75) * btn_hud_scale).clamp(0.0, 1.0));',
+        '        let fg_col = color::with_alpha(\n'
+        '            p.label_color(text_c),\n'
+        '            (alpha.max(0.75) * hud_scale).clamp(0.0, 1.0),\n'
+        '        );',
+        '        let fg_col = color::with_alpha(\n'
+        '            p.label_color(text_c),\n'
+        '            (alpha.max(0.75) * btn_hud_scale).clamp(0.0, 1.0),\n'
+        '        );',
     )
     replace_exact(
         ctrl_ui_rs,
@@ -392,7 +407,8 @@ def patch_touch_controls(root: Path) -> None:
     layout_rs = root / "crates/sunrise-client-render/src/android_controls/layout.rs"
     replace_exact(
         layout_rs,
-        '    /// Protected factory Default layout for GoyControl.\n'
+        # v0.9.3 inserts `MOST_CUSTOM_BUTTONS` between the GoyControl doc comment and this fn,
+        # so anchor on the function header itself (the body is unchanged).
         '    pub fn default_goycontrol() -> Self {\n'
         '        let mut s = Self {\n'
         '            control_style: ControlStyle::GoyControl,\n'
@@ -1725,20 +1741,19 @@ def patch_boot_splash(root: Path) -> None:
     )
 
     atlas_rs = render_src / "hud/atlas.rs"
+    # v0.9.3 atlas is 2048x1536 with text_rows = 1024 (runtime ui-text) and glyph rows 1033..1536.
+    # Grow the atlas to 2048 rows and place the splash in the new 1536..2048 band (512 rows, the
+    # half-res splash is 688x384), so the glyph region keeps upstream's exact 503-row size.
     replace_exact(
         atlas_rs,
-        '    pub fn boot() -> Self {\n'
-        '        let (width, height) = (1024, 1024);\n'
-        '        let text_rows = 512;\n'
-        '        let glyph_top = text_rows + 9;\n'
-        '        let mut pixels = vec![0u8; (width * height * 4) as usize];',
-        '    pub fn boot() -> Self {\n'
+        '        let (width, height) = (2048, 1536);\n'
+        '        let text_rows = 1024;\n'
+        '        let glyph_top = text_rows + 9;\n',
         '        let (width, height) = (2048, 2048);\n'
-        '        let text_rows = 512;\n'
+        '        let text_rows = 1024;\n'
         '        let glyph_top = text_rows + 9;\n'
-        '        let splash_top = 1024;\n'
-        '        let glyph_rows = splash_top - glyph_top;\n'
-        '        let mut pixels = vec![0u8; (width * height * 4) as usize];',
+        '        let splash_top = 1536;\n'
+        '        let glyph_rows = splash_top - glyph_top;\n',
     )
     replace_exact(
         atlas_rs,
@@ -2048,14 +2063,6 @@ def patch_accounts_sync(root: Path) -> None:
         '    }',
     )
 
-
-def patch_starling_catalog(root: Path) -> None:
-    # Dropped: the old `horizon.rs` patch added a fallback fetch to playhorizon.dev (the old
-    # Horizon index.json, shut down 2026-11-26). Preview 8 ships Sunrise's signed v2 registry
-    # (V2_INDEX_URL, `sunrise-org.github.io/sunrise-mods`) and reads it via `fetch_bytes`;
-    # the fallback code path is gone. The catalog comment-only hunk was anchorless after the
-    # upstream rewrite (MOD_PAGES.page) and is unnecessary.
-    return
 
 def patch_options_main_page(root: Path) -> None:
     """Nemesis changes to the Options > Main page of the Rust edition.
@@ -3682,7 +3689,7 @@ def patch_rename_mod_folders(root: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("starling_dir", type=Path)
-    parser.add_argument("--version", default="0.9.0.1")
+    parser.add_argument("--version", default="0.9.3.1")
     parser.add_argument("--version-code", type=int, default=101)
     args = parser.parse_args()
 
@@ -3700,7 +3707,6 @@ def main() -> None:
     patch_launcher_cape(root)
     patch_boot_splash(root)
     patch_accounts_sync(root)
-    patch_starling_catalog(root)
     patch_browse_label(root)
     patch_scrollbar_smooth(root)
     patch_hotbar_touch_gestures(root)

@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      STARLING_COMMIT: "7a34d592d5da792abe8a003eaab564f2711a83fb"
-      RUST_VERSION: "0.9.0.${{ github.run_number }}"
+      STARLING_COMMIT: "e8f7d1528fd3384287110e52b62f770e0bae0df6"
+      RUST_VERSION: "0.9.3.${{ github.run_number }}"
     steps:
       - name: Checkout Nemesis Launcher
         uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: starling-client/starling
-          ref: preview-2026.12.05
+          ref: v0.9.3
           fetch-depth: 1
           path: starling
 
