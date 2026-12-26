@@ -156,6 +156,6 @@
 
     <!-- Left version/instance rail, shared with the content inset -->
     <dimen name="rail_width">60dp</dimen>
-    <dimen name="rail_reserve">70dp</dimen>
-    <dimen name="rail_tile">40dp</dimen>
+    <dimen name="rail_reserve">74dp</dimen>
+    <dimen name="rail_tile">38dp</dimen>
 </resources>

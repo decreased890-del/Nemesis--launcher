@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
@@ -15,6 +16,7 @@ import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -708,7 +710,13 @@ public class LauncherActivity extends BaseActivity {
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
         bindNav(R.id.dock_nav_instances, v -> {
-            if (RustClientManager.isRustMode(this)) return;
+            if (RustClientManager.isRustMode(this)) {
+                // Rust has no Java instances to list; its worlds and packs are the equivalent.
+                if (!(getCurrentFragment() instanceof RustContentFragment)) {
+                    swapNavFragment(RustContentFragment.class, RustContentFragment.TAG, null);
+                }
+                return;
+            }
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
@@ -820,8 +828,8 @@ public class LauncherActivity extends BaseActivity {
         boolean landscape = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_LANDSCAPE;
         int limit = landscape ? 5 : 4;
-        int size = dp(40);
-        int pad = dp(3);
+        int size = getResources().getDimensionPixelSize(R.dimen.rail_tile);
+        int pad = dp(5);
         int shown = Math.min(list.size(), limit);
         for (int i = 0; i < shown; i++) {
             DisplayInstance instance = list.get(i);
@@ -832,6 +840,14 @@ public class LauncherActivity extends BaseActivity {
             tile.setBackgroundResource(R.drawable.bg_rail_tile);
             tile.setPadding(pad, pad, pad, pad);
             tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            final float corner = dp(8);
+            tile.setClipToOutline(true);
+            tile.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), corner);
+                }
+            });
             Drawable icon = InstanceIconProvider.fetchIcon(getResources(), instance);
             if (icon != null) tile.setImageDrawable(icon);
             else tile.setImageResource(R.drawable.ic_nav_instances);
@@ -847,7 +863,10 @@ public class LauncherActivity extends BaseActivity {
             items.addView(tile);
         }
         ViewGroup rail = findViewById(R.id.nav_rail_scroll);
-        if (rail != null) rail.setVisibility(shown == 0 ? View.INVISIBLE : View.VISIBLE);
+        if (rail != null) {
+            rail.setVisibility(RustClientManager.isRustMode(this)
+                    ? View.GONE : (shown == 0 ? View.INVISIBLE : View.VISIBLE));
+        }
     }
 
     private void openSettingsTab(int tabIndex) {
@@ -886,7 +905,9 @@ public class LauncherActivity extends BaseActivity {
         // The dock is permanent navigation chrome now: every destination stays one tap away from
         // every screen, exactly as the approved shell shows.
         boolean rail = true;
-        int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
+        // The approved dashboard header owns the top of the home screen, so the legacy pills
+        // (boost, account, dark UI) step aside there and stay on the screens that use the wordmark.
+        int homeVisibility = isHome ? View.GONE : View.VISIBLE;
         // The home dashboard carries its own header, so the shell wordmark only marks modal screens.
         mWordmark.setVisibility(modal ? View.VISIBLE : View.GONE);
         updateEditionToggle();
@@ -901,10 +922,6 @@ public class LauncherActivity extends BaseActivity {
         mAccountSpinner.setVisibility(homeVisibility);
         if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
         setDockVisible(rail);
-        View navInstances = findViewById(R.id.dock_nav_instances);
-        if (navInstances != null) {
-            navInstances.setVisibility(RustClientManager.isRustMode(this) ? View.GONE : View.VISIBLE);
-        }
 
         int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
         boolean darkUi = GameBoosterEngine.isDarkUi(this);
@@ -954,7 +971,8 @@ public class LauncherActivity extends BaseActivity {
                 this,
                 findViewById(R.id.nemesis_root),
                 mBackgroundScrim,
-                mNavDock,
+                // The dock is design chrome now; its panel keeps bg_dock_panel.
+                null,
                 null,
                 mDarkUiPill,
                 palette);
@@ -1298,10 +1316,6 @@ public class LauncherActivity extends BaseActivity {
 
     private void updateEditionToggle() {
         boolean rustMode = RustClientManager.isRustMode(this);
-        View navInstances = findViewById(R.id.dock_nav_instances);
-        if (navInstances != null) {
-            navInstances.setVisibility(rustMode ? View.GONE : View.VISIBLE);
-        }
         setRustSelected(rustMode);
         // Java instances have no meaning for the Rust engine, so the rail keeps only chrome.
         View railScroll = findViewById(R.id.nav_rail_scroll);

@@ -94,6 +94,37 @@ public final class WallpaperTheme {
 
     /** Assigns the background only when it differs from the current one: re-setting a background
      *  re-attaches it and invalidates the view, which is wasted work on every screen transition. */
+    /** Surfaces that carry the approved design's own colours, whatever wallpaper is active. */
+    private static boolean isDesignOwned(int id) {
+        if (id == View.NO_ID) return false;
+        if (id == R.id.dashboard_scroll || id == R.id.dashboard_content
+                || id == R.id.home_hero || id == R.id.home_facts || id == R.id.home_cards
+                || id == R.id.dash_title_row || id == R.id.dash_versions_chip
+                || id == R.id.dash_launch_row || id == R.id.play_button
+                || id == R.id.play_dropdown_button
+                || id == R.id.dash_card_mods || id == R.id.dash_card_saves
+                || id == R.id.dash_card_packs || id == R.id.dash_card_shaders
+                || id == R.id.dash_card_screenshots
+                || id == R.id.nav_dock || id == R.id.nav_rail || id == R.id.nav_rail_back
+                || id == R.id.nav_rail_scroll || id == R.id.nav_rail_rust
+                || id == R.id.nav_rail_settings || id == R.id.instance_rail_items) {
+            return true;
+        }
+        for (int dockId : DOCK_ITEM_IDS) {
+            if (id == dockId) return true;
+        }
+        return false;
+    }
+
+    /** The thirteen dock destinations, which keep the dock's own selected/pressed states. */
+    private static final int[] DOCK_ITEM_IDS = {
+            R.id.dock_nav_home, R.id.dock_nav_discover, R.id.dock_nav_instances,
+            R.id.dock_nav_worlds, R.id.dock_nav_booster, R.id.dock_nav_skins,
+            R.id.dock_nav_inventory, R.id.dock_nav_controls, R.id.dock_nav_backgrounds,
+            R.id.dock_nav_rust_core, R.id.dock_nav_storage, R.id.dock_nav_logs,
+            R.id.dock_nav_settings
+    };
+
     private static void setBg(View root, @Nullable Drawable next) {
         // The theme factories hand out cached instances, but a view owns the bounds of its
         // background: view A sets A's bounds on the shared drawable, view B sets B's right after,
@@ -520,6 +551,10 @@ public final class WallpaperTheme {
     /** Applies the current wallpaper palette recursively to buttons, progress bars, switches, chips, cards, and search wells. */
     public static void applyToViewTree(@Nullable View root, @NonNull Palette palette) {
         if (root == null) return;
+        // The dashboard and the shell chrome paint themselves. The approved comp's near-black
+        // glass, teal links, lit green launch and amber selection must survive every wallpaper,
+        // so those subtrees are left exactly as the layout declares them.
+        if (isDesignOwned(root.getId())) return;
         Context context = root.getContext();
         int id = root.getId();
         Object tag = root.getTag();

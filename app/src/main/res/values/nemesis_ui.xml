@@ -336,20 +336,21 @@
     </style>
 
     <style name="Nemesis.Dock.Item">
-        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_marginStart">1dp</item>
         <item name="android:layout_marginEnd">1dp</item>
         <item name="android:layout_marginTop">5dp</item>
         <item name="android:layout_marginBottom">5dp</item>
-        <item name="android:minWidth">46dp</item>
+        <item name="android:minWidth">0dp</item>
         <item name="android:background">@drawable/bg_dock_item</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:gravity">center</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">6dp</item>
-        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingStart">3dp</item>
+        <item name="android:paddingEnd">3dp</item>
         <item name="android:paddingTop">3dp</item>
         <item name="android:paddingBottom">3dp</item>
     </style>
@@ -368,7 +369,9 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">3dp</item>
         <item name="android:fontFamily">@font/inter_semibold</item>
-        <item name="android:textSize">7.5sp</item>
+        <item name="android:textSize">7sp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center_horizontal</item>
         <item name="android:textColor">@color/dock_label_tint</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:duplicateParentState">true</item>

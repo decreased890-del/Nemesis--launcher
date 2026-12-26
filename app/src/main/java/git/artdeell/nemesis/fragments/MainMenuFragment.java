@@ -231,26 +231,35 @@ public class MainMenuFragment extends Fragment {
             mVersionSpinner.setVisibility(View.GONE);
             mPlayButton.setText(R.string.play_rust);
             mName.setText(R.string.rust_home_title);
-            // The version caption carries the engine state: preparing, ready, or not downloaded.
+            // The caption stays as short as a version id; the engine's state is a word, not a
+            // sentence, or it pushes the launch button off the header.
             if (mVersionsValue != null) {
                 if (RustClientManager.isPreparing()) {
-                    String msg = RustClientManager.getPrepareMessage();
                     int pct = RustClientManager.getPreparePercent();
-                    mVersionsValue.setText(msg.isEmpty()
-                            ? getString(R.string.rust_home_downloading)
-                            : (msg + (pct > 0 ? (" (" + pct + "%)") : "")));
+                    mVersionsValue.setText(pct > 0
+                            ? getString(R.string.dash_rust_preparing_percent, pct)
+                            : getString(R.string.dash_rust_preparing));
                 } else {
                     mVersionsValue.setText(RustClientManager.isResourcesPrepared(requireContext())
-                            ? R.string.rust_home_ready
-                            : R.string.rust_home_download_play);
+                            ? R.string.dash_rust_ready
+                            : R.string.dash_rust_not_installed);
                 }
             }
             setFact(mFactMc, getString(R.string.rust_home_chip_engine));
             setFact(mFactLoader, getString(R.string.rust_home_chip_engine));
             setFact(mFactPlaytime, null);
             setFact(mFactLastPlayed, null);
-            // The Java content mosaic has no meaning for a Rust client: hide it, keep the shell.
-            if (mCards != null) mCards.setVisibility(View.GONE);
+            // The mosaic stays: it is the dashboard's shape. In Rust mode its cards open the
+            // Rust library instead of a Java instance folder.
+            if (mCards != null) mCards.setVisibility(View.VISIBLE);
+            if (mModsSubtitle != null) mModsSubtitle.setText(R.string.dash_mods_none);
+            if (mSavesSubtitle != null) mSavesSubtitle.setText(R.string.dash_worlds_none);
+            if (mPacksSubtitle != null) mPacksSubtitle.setText(R.string.dash_packs_none);
+            if (mShaderSubtitle != null) mShaderSubtitle.setText(R.string.dash_shader_none);
+            if (mScreenshotsSubtitle != null) {
+                mScreenshotsSubtitle.setText(R.string.dash_screenshots_none);
+            }
+            if (mModAvatars != null) mModAvatars.removeAllViews();
         } else {
             mPlayButton.setText(R.string.dash_launch);
             mVersionSpinner.setVisibility(View.VISIBLE);

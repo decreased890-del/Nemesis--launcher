@@ -1164,12 +1164,12 @@
     <string name="nav_label_discover">Discover</string>
     <string name="nav_label_instances">Instances</string>
     <string name="nav_label_worlds">Worlds</string>
-    <string name="nav_label_booster">Game Booster</string>
+    <string name="nav_label_booster">Booster</string>
     <string name="nav_label_skins">Skins</string>
     <string name="nav_label_inventory">Inventory</string>
     <string name="nav_label_controls">Controls</string>
     <string name="nav_label_wallpapers">Wallpapers</string>
-    <string name="nav_label_rust_core">Rust Core</string>
+    <string name="nav_label_rust_core">Rust</string>
     <string name="nav_label_storage">Storage</string>
     <string name="nav_label_logs">Logs</string>
     <string name="nav_label_settings">Settings</string>
@@ -1365,6 +1365,12 @@
     <string name="dash_share_desc">Share instance</string>
     <string name="dash_folder_desc">Open game folder</string>
     <string name="dash_filter_desc">Filter instances</string>
+    <!-- Rust edition captions, kept as short as the Java version id they replace. -->
+    <string name="dash_rust_ready">Ready</string>
+    <string name="dash_rust_preparing">Downloading…</string>
+    <string name="dash_rust_preparing_percent">Downloading %1$d%%</string>
+    <string name="dash_rust_not_installed">Not installed</string>
+
     <string name="dash_fact_minecraft">Minecraft</string>
     <string name="dash_fact_loader">Loader</string>
     <string name="dash_fact_playtime">Playtime</string>
