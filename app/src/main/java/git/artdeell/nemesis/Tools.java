@@ -767,10 +767,12 @@ public final class Tools {
     /** Swap the main fragment with another */
     public static void swapFragment(FragmentActivity fragmentActivity , Class<? extends Fragment> fragmentClass,
                                     @Nullable String fragmentTag, @Nullable Bundle bundle) {
-        // When people tab out, it might happen
-        //TODO handle custom animations
+        // Every screen change uses the shared fade-through transition, so navigation reads as one
+        // continuous surface moving through depth instead of a hard cut.
         fragmentActivity.getSupportFragmentManager().beginTransaction()
                 .setReorderingAllowed(true)
+                .setCustomAnimations(R.anim.fade_through_in, R.anim.fade_through_out,
+                        R.anim.fade_through_in, R.anim.fade_through_out)
                 .addToBackStack(fragmentClass.getName())
                 .replace(R.id.container_fragment, fragmentClass, bundle, fragmentTag).commit();
     }

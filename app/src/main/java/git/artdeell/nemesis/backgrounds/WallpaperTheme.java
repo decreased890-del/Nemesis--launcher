@@ -573,9 +573,7 @@ public final class WallpaperTheme {
             if (root instanceof ImageView) {
                 ((ImageView) root).setImageTintList(cachedTint("tint|" + paletteKey(palette) + "|onAccent", palette.onAccent));
             }
-        } else if (id == R.id.home_instance_button
-                || id == R.id.home_instance_settings_button
-                || id == R.id.inst_back_btn
+        } else if (id == R.id.inst_back_btn
                 || id == R.id.settings_controls_edit
                 || id == R.id.skins_import
                 || id == R.id.mod_detail_download
@@ -590,31 +588,63 @@ public final class WallpaperTheme {
             } else if (root instanceof ImageView) {
                 ((ImageView) root).setImageTintList(cachedTint("tint|" + paletteKey(palette) + "|accentLight", palette.accentLight));
             }
-        } else if (id == R.id.launch_with_rust_pill || id == R.id.dark_ui_pill) {
+        } else if (id == R.id.nav_rail_rust || id == R.id.dark_ui_pill) {
             setBg(root, makeBoxDrawable(context, palette, 100f));
         } else if (id == R.id.account_chip_pill) {
             setBg(root, makeBoxDrawable(context, palette, 16f));
-        } else if (id == R.id.nav_home_button
-                || id == R.id.nav_discover_button
-                || id == R.id.nav_instances_button
-                || id == R.id.nav_worlds_button
-                || id == R.id.nav_booster_button
-                || id == R.id.nav_skins_button
-                || id == R.id.nav_inventory_button
-                || id == R.id.nav_controls_button
-                || id == R.id.nav_backgrounds_button
-                || id == R.id.nav_rust_core_button
-                || id == R.id.nav_storage_button
-                || id == R.id.nav_logs_button
-                || id == R.id.nav_settings_button) {
-            root.setBackground(makeNavPillDrawable(context, palette));
-        } else if (id == R.id.sidebar
+        } else if (id == R.id.dock_nav_home
+                || id == R.id.dock_nav_discover
+                || id == R.id.dock_nav_instances
+                || id == R.id.dock_nav_worlds
+                || id == R.id.dock_nav_booster
+                || id == R.id.dock_nav_skins
+                || id == R.id.dock_nav_inventory
+                || id == R.id.dock_nav_controls
+                || id == R.id.dock_nav_backgrounds
+                || id == R.id.dock_nav_rust_core
+                || id == R.id.dock_nav_storage
+                || id == R.id.dock_nav_logs
+                || id == R.id.dock_nav_settings) {
+            // The dock is the launcher's primary navigation: a downloaded wallpaper recolours
+            // its pill and caption, while the stock theme keeps the amber selection selector.
+            if (palette.custom) {
+                root.setBackground(makeNavPillDrawable(context, palette));
+                if (root instanceof ViewGroup) {
+                    ViewGroup group = (ViewGroup) root;
+                    for (int i = 0; i < group.getChildCount(); i++) {
+                        View child = group.getChildAt(i);
+                        if (child instanceof TextView) {
+                            ((TextView) child).setTextColor(palette.accentLight);
+                        } else if (child instanceof ImageView) {
+                            ((ImageView) child).setImageTintList(cachedTint(
+                                    "tint|" + paletteKey(palette) + "|accentLight",
+                                    palette.accentLight));
+                        }
+                    }
+                }
+            } else {
+                root.setBackgroundResource(R.drawable.bg_dock_item);
+                if (root instanceof ViewGroup) {
+                    ViewGroup group = (ViewGroup) root;
+                    for (int i = 0; i < group.getChildCount(); i++) {
+                        View child = group.getChildAt(i);
+                        if (child instanceof TextView) {
+                            ((TextView) child).setTextColor(androidx.core.content.ContextCompat
+                                    .getColorStateList(context, R.color.dock_label_tint));
+                        } else if (child instanceof ImageView) {
+                            ((ImageView) child).setImageTintList(androidx.core.content.ContextCompat
+                                    .getColorStateList(context, R.color.dock_icon_tint));
+                        }
+                    }
+                }
+            }
+        } else if (id == R.id.nav_dock
                 || id == R.id.settings_tabs_box
                 || id == R.id.instance_list_panel
                 || id == R.id.modpack_versions_list
                 || id == R.id.inst_header
                 || "dark_box".equals(tag)) {
-            float radius = (id == R.id.sidebar) ? 14f : 10f;
+            float radius = (id == R.id.nav_dock) ? 21f : 10f;
             setBg(root, makeBoxDrawable(context, palette, radius));
         } else if (id == R.id.skin_item_root
                 || id == R.id.background_item_root
@@ -641,24 +671,13 @@ public final class WallpaperTheme {
                 || id == R.id.vprof_editor_instance_renderer
                 || "theme_dropdown".equals(tag)) {
             setBg(root, makeBoxDrawable(context, palette, 7f));
-        } else if (id == R.id.home_chip_loader
-                || id == R.id.mod_loader_chip
+        } else if (id == R.id.mod_loader_chip
                 || id == R.id.background_item_badge) {
-            if (palette.custom || id != R.id.home_chip_loader) {
-                setBg(root, makeChipDrawable(context, palette, true, 100f));
-                // Clear the one-shot marker so the stock selector is re-applied if the palette is removed later.
-                root.setTag(null);
-                if (root instanceof TextView) {
-                    ((TextView) root).setTextColor(palette.accentLight);
-                }
-            } else {
-                if (!"nemesis_chip_solid".equals(root.getTag())) {
-                    root.setTag("nemesis_chip_solid");
-                    root.setBackgroundResource(R.drawable.bg_chip_solid);
-                }
-                if (root instanceof TextView) {
-                    ((TextView) root).setTextColor(0xFFF5A524);
-                }
+            setBg(root, makeChipDrawable(context, palette, true, 100f));
+            // Clear the one-shot marker so the stock selector is re-applied if the palette is removed later.
+            root.setTag(null);
+            if (root instanceof TextView) {
+                ((TextView) root).setTextColor(palette.accentLight);
             }
         } else if (id == R.id.search_mod_chip_all
                 || id == R.id.search_mod_chip_modrinth

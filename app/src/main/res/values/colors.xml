@@ -87,4 +87,26 @@
     <color name="nemesis_footer_link">#B8FFFFFF</color>
     <color name="nemesis_footer_underline">#80FFFFFF</color>
     <color name="nemesis_avatar_placeholder">#33FFFFFF</color>
+
+    <!-- Dashboard + dock surfaces (Material 3D foundation) -->
+    <color name="dash_rim">#2EFFFFFF</color>
+    <color name="dash_text_dim">#B8FFFFFF</color>
+    <color name="dash_text_label">#8AFFFFFF</color>
+    <color name="dash_link">#4FD8C6</color>
+    <color name="dock_surface">#F00E1116</color>
+    <color name="dock_stroke">#3DFFFFFF</color>
+    <color name="dock_selected">#4DF5A524</color>
+    <color name="dock_icon">#D9FFFFFF</color>
+    <color name="dock_icon_selected">#FFC45E</color>
+    <color name="dock_label_selected">#FFFFFFFF</color>
+    <!-- Approved design language: teal action links, green launch, near-black glass -->
+    <color name="dash_link_teal">#4FD8C6</color>
+    <color name="on_launch_green">#0C2410</color>
+    <color name="launch_green_top">#71E283</color>
+    <color name="launch_green_mid">#5BD46B</color>
+    <color name="launch_green_bottom">#41BE52</color>
+    <color name="launch_green_split">#2F9C40</color>
+    <color name="dash_card_fill_top">#9E000000</color>
+    <color name="dash_card_fill_bottom">#7A000000</color>
+    <color name="dash_card_rim">#26FFFFFF</color>
 </resources>

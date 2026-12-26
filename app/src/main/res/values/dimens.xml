@@ -137,4 +137,25 @@
     <dimen name="launcher_footer_cup_height">18dp</dimen>
     <dimen name="launcher_account_top">12dp</dimen>
     <dimen name="launcher_account_end">18dp</dimen>
+
+    <!-- Floating navigation dock geometry. dock_reserve is padded into the content
+         container so no screen is ever hidden behind the floating rail. -->
+    <dimen name="dock_height">56dp</dimen>
+    <dimen name="dock_margin">8dp</dimen>
+    <dimen name="dock_reserve">64dp</dimen>
+    <dimen name="dock_icon">17dp</dimen>
+
+    <!-- Dashboard geometry -->
+    <dimen name="dash_gap">8dp</dimen>
+    <dimen name="dash_card_radius">14dp</dimen>
+    <dimen name="dash_launch_height">38dp</dimen>
+    <dimen name="dash_launch_width">124dp</dimen>
+    <dimen name="dash_tile_width">188dp</dimen>
+    <dimen name="dash_tile_height">54dp</dimen>
+    <dimen name="dash_avatar">22dp</dimen>
+
+    <!-- Left version/instance rail, shared with the content inset -->
+    <dimen name="rail_width">60dp</dimen>
+    <dimen name="rail_reserve">70dp</dimen>
+    <dimen name="rail_tile">40dp</dimen>
 </resources>

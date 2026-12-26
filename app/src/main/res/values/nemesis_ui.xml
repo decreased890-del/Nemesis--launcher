@@ -314,4 +314,172 @@
         <item name="android:textSize">@dimen/ui_card_title</item>
         <item name="android:textColor">@color/ui_text</item>
     </style>
+
+    <!-- ============================================================
+         Material 3D foundation: floating dock + dashboard surfaces.
+         Depth is expressed with layered gradients, the dock is a raised
+         slab, and every interactive surface shares the spring motion in
+         git.artdeell.nemesis.ui.Motion.
+         ============================================================ -->
+
+    <!-- Floating bottom navigation dock (railing). -->
+    <style name="Nemesis.Dock">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">@dimen/dock_height</item>
+        <item name="android:background">@drawable/bg_dock_panel</item>
+        <item name="android:elevation">14dp</item>
+        <item name="android:fillViewport">true</item>
+        <item name="android:overScrollMode">never</item>
+        <item name="android:scrollbars">none</item>
+        <item name="android:paddingStart">3dp</item>
+        <item name="android:paddingEnd">3dp</item>
+    </style>
+
+    <style name="Nemesis.Dock.Item">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_marginStart">1dp</item>
+        <item name="android:layout_marginEnd">1dp</item>
+        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:layout_marginBottom">5dp</item>
+        <item name="android:minWidth">46dp</item>
+        <item name="android:background">@drawable/bg_dock_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+    </style>
+
+    <style name="Nemesis.Dock.Icon">
+        <item name="android:layout_width">@dimen/dock_icon</item>
+        <item name="android:layout_height">@dimen/dock_icon</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+        <item name="android:contentDescription">@null</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:tint">@color/dock_icon_tint</item>
+    </style>
+
+    <style name="Nemesis.Dock.Label">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">7.5sp</item>
+        <item name="android:textColor">@color/dock_label_tint</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:letterSpacing">0.05</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <!-- Dashboard card: a raised slab of glass. -->
+    <style name="Nemesis.Dash.Card">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_dash_card</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+
+    <style name="Nemesis.Dash.Title">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">7dp</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/ui_text</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="Nemesis.Dash.Subtitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:textColor">@color/dash_text_dim</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="Nemesis.Dash.Link">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">9.5sp</item>
+        <item name="android:textColor">@color/dash_link</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+    </style>
+
+    <style name="Nemesis.Dash.FactLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">7.5sp</item>
+        <item name="android:textColor">@color/dash_text_label</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="Nemesis.Dash.FactValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">1dp</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:textColor">@color/ui_text</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="Nemesis.Dash.Launch">
+        <item name="android:layout_width">118dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:background">@drawable/bg_dash_launch</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/on_launch_green</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:elevation">3dp</item>
+    </style>
+
+    <style name="Nemesis.Dash.IconButton">
+        <item name="android:layout_width">28dp</item>
+        <item name="android:layout_height">28dp</item>
+        <item name="android:background">@drawable/bg_dash_icon_chip</item>
+        <item name="android:padding">7dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/dash_text_dim</item>
+    </style>
+
 </resources>

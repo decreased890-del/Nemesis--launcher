@@ -26,6 +26,7 @@ import git.artdeell.nemesis.instances.DisplayInstance;
 import git.artdeell.nemesis.instances.InstanceIconProvider;
 import git.artdeell.nemesis.instances.InstanceMeta;
 import git.artdeell.nemesis.instances.Instances;
+import git.artdeell.nemesis.ui.Motion;
 
 /** "Select Instance" modal: the list of instances over the home artwork. */
 public class InstanceListFragment extends Fragment {
@@ -122,6 +123,8 @@ public class InstanceListFragment extends Fragment {
             showMenu(v, instance);
             return true;
         });
+        // Instance cards share the Material 3D press physics of the dashboard.
+        Motion.press3D(row, 4f);
     }
 
     private void showMenu(View anchor, DisplayInstance instance) {

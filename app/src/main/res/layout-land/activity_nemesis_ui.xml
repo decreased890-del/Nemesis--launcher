@@ -57,8 +57,11 @@
         android:layout_height="0dp"
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/rail_reserve"
+        android:paddingBottom="@dimen/dock_reserve"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/sidebar"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -72,393 +75,84 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Expanded labeled glass navigation rail on the right. -->
-    <ScrollView
-        android:id="@+id/sidebar"
-        android:layout_width="136dp"
+    <!--
+        Left version/instance rail: the approved primary chrome. The dashboard's instance
+        tiles live here, the active one ringed in amber, with the edition switch and the
+        settings gear anchored at the bottom.
+    -->
+    <LinearLayout
+        android:id="@+id/nav_rail"
+        android:layout_width="@dimen/rail_width"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="6dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="@dimen/dock_reserve"
         android:background="@drawable/bg_nav_rail"
-        android:fadeScrollbars="true"
-        android:overScrollMode="never"
-        android:padding="5dp"
-        android:scrollbars="none"
+        android:elevation="10dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <LinearLayout
-            android:id="@+id/sidebar_items"
+        <ImageButton
+            android:id="@+id/nav_rail_back"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@null"
+            android:contentDescription="@string/rail_back_desc"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_back"
+            android:tint="#E6FFFFFF" />
+
+        <ScrollView
+            android:id="@+id/nav_rail_scroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_height="0dp"
+            android:layout_marginTop="6dp"
+            android:layout_weight="1"
+            android:overScrollMode="never"
+            android:scrollbars="none">
 
             <LinearLayout
-                android:id="@+id/nav_home_button"
+                android:id="@+id/instance_rail_items"
                 android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_home"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_home"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp" />
+        </ScrollView>
 
-            <LinearLayout
-                android:id="@+id/nav_discover_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_discover"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_discover"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
+        <ImageButton
+            android:id="@+id/nav_rail_rust"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_rail_tile"
+            android:contentDescription="@string/nav_label_rust_core"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_nav_rust"
+            android:tint="@color/rail_icon_tint" />
 
-            <LinearLayout
-                android:id="@+id/nav_instances_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_instances"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_instances"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
+        <ImageButton
+            android:id="@+id/nav_rail_settings"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dash_icon_chip"
+            android:contentDescription="@string/rail_settings_desc"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_nav_settings"
+            android:tint="#E6FFFFFF" />
+    </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/nav_worlds_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_worlds"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_worlds"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/nav_booster_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_booster"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_booster"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_skins_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_skins"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_skins"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_inventory_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_inventory"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_inventory"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_controls_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_px_gamepad"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_controls"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_backgrounds_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_backgrounds"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_wallpapers"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_rust_core_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_rust"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_rust_core"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_storage_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_storage"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_storage"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_logs_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_logs"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_logs"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/nav_settings_button"
-                android:layout_width="match_parent"
-                android:layout_height="31dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/bg_sidebar_pill_item"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="8dp">
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:src="@drawable/ic_nav_settings"
-                    android:tint="@color/nav_icon_tint" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/inter_semibold"
-                    android:maxLines="1"
-                    android:text="@string/nav_label_settings"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-        </LinearLayout>
-    </ScrollView>
 
     <TextView
         android:id="@+id/nav_wordmark"
@@ -553,7 +247,7 @@
         android:orientation="horizontal"
         android:paddingStart="9dp"
         android:paddingEnd="6dp"
-        app:layout_constraintEnd_toStartOf="@id/sidebar"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <TextView
@@ -576,5 +270,217 @@
             android:minWidth="0dp"
             android:minHeight="0dp" />
     </LinearLayout>
+
+    <!--
+        Floating Material 3D navigation rail, bottom-centred.
+        It carries every destination the launcher has: the icon and the caption are
+        both visible, the selected pill is lit amber, and git.artdeell.nemesis.ui.Motion
+        gives each item its press lean and spring-back.
+    -->
+    <HorizontalScrollView
+        android:id="@+id/nav_dock"
+        style="@style/Nemesis.Dock"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="@dimen/dock_margin"
+        android:requiresFadingEdge="horizontal"
+        android:fadingEdgeLength="18dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="700dp">
+
+        <LinearLayout
+            android:id="@+id/nav_dock_items"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <LinearLayout
+                android:id="@+id/dock_nav_home"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_home">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_home" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_home" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_discover"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_discover">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_discover" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_discover" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_instances"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_instances">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_instances" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_instances" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_worlds"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_worlds">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_worlds" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_worlds" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_booster"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_booster">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_booster" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_booster" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_skins"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_skins">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_skins" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_skins" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_inventory"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_inventory">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_inventory" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_inventory" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_controls"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_controls">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_px_gamepad" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_controls" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_backgrounds"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_wallpapers">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_backgrounds" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_wallpapers" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_rust_core"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_rust_core">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_rust" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_rust_core" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_storage"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_storage">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_storage" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_storage" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_logs"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_logs">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_logs" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_logs" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_nav_settings"
+                style="@style/Nemesis.Dock.Item"
+                android:contentDescription="@string/nav_label_settings">
+
+                <ImageView
+                    style="@style/Nemesis.Dock.Icon"
+                    android:src="@drawable/ic_nav_settings" />
+
+                <TextView
+                    style="@style/Nemesis.Dock.Label"
+                    android:text="@string/nav_label_settings" />
+            </LinearLayout>
+        </LinearLayout>
+    </HorizontalScrollView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

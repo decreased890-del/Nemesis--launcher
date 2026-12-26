@@ -400,6 +400,11 @@ public final class GameBoosterEngine {
         return prefs(context).getLong("playtime_ms_" + key, 0L);
     }
 
+    /** When the last session of this instance ended, or 0 when it was never launched. */
+    public static long getLastPlayedMs(@NonNull Context context, @NonNull String key) {
+        return prefs(context).getLong("playtime_last_" + key, 0L);
+    }
+
     public static int getSessionCount(@NonNull Context context, @NonNull String key) {
         return prefs(context).getInt("playtime_sessions_" + key, 0);
     }
