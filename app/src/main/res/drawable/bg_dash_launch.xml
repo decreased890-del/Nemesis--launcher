@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The green launch surface: a soft glow under a lit gradient slab. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#4D5BD46B" />
+            <corners android:radius="9dp" />
+        </shape>
+    </item>
+    <item android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/launch_green_top"
+                android:centerColor="@color/launch_green_mid"
+                android:endColor="@color/launch_green_bottom" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+</layer-list>
