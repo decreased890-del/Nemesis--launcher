@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 shape / spacing / elevation tokens for the Nemesis foundation. -->
+<resources>
+    <!-- Corner radii (M3 shape scale) -->
+    <dimen name="m3_corner_extra_small">4dp</dimen>
+    <dimen name="m3_corner_small">12dp</dimen>
+    <dimen name="m3_corner_medium">16dp</dimen>
+    <dimen name="m3_corner_large">20dp</dimen>
+    <dimen name="m3_corner_extra_large">28dp</dimen>
+    <dimen name="m3_corner_card">20dp</dimen>
+    <dimen name="m3_corner_pill">999dp</dimen>
+
+    <!-- Elevation levels (depth, "3D" layering) -->
+    <dimen name="m3_elevation_level1">1dp</dimen>
+    <dimen name="m3_elevation_level2">3dp</dimen>
+    <dimen name="m3_elevation_level3">6dp</dimen>
+    <dimen name="m3_elevation_level4">8dp</dimen>
+    <dimen name="m3_elevation_level5">12dp</dimen>
+
+    <!-- Component sizes -->
+    <dimen name="m3_rail_height">58dp</dimen>
+    <dimen name="m3_rail_item_width">54dp</dimen>
+    <dimen name="m3_rail_indicator_width">34dp</dimen>
+    <dimen name="m3_rail_indicator_height">28dp</dimen>
+    <dimen name="m3_launch_height">44dp</dimen>
+    <dimen name="m3_button_height">40dp</dimen>
+    <dimen name="m3_card_padding">14dp</dimen>
+    <dimen name="m3_avatar_size">26dp</dimen>
+
+    <!-- Spacing scale -->
+    <dimen name="m3_space_xs">4dp</dimen>
+    <dimen name="m3_space_s">8dp</dimen>
+    <dimen name="m3_space_m">12dp</dimen>
+    <dimen name="m3_space_l">16dp</dimen>
+    <dimen name="m3_space_xl">24dp</dimen>
+</resources>

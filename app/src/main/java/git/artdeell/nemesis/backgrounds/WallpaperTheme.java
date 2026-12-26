@@ -524,8 +524,9 @@ public final class WallpaperTheme {
         int id = root.getId();
         Object tag = root.getTag();
 
-        if (id == R.id.play_button
-                || id == R.id.settings_java_manage
+        // play_button is intentionally absent: the dashboard launch split-button
+        // owns its green Material 3 surface (bg_m3_launch) in every palette.
+        if (id == R.id.settings_java_manage
                 || id == R.id.mod_install_button
                 || id == R.id.mod_detail_install
                 || id == R.id.skins_apply
@@ -536,7 +537,7 @@ public final class WallpaperTheme {
                 || id == R.id.inst_add_btn
                 || id == R.id.onboarding_continue_btn
                 || "theme_primary_btn".equals(tag)) {
-            float radius = id == R.id.play_button ? 10f : 7f;
+            float radius = 7f;
             setBg(root, makePrimaryButtonDrawable(context, palette, radius));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
@@ -607,14 +608,20 @@ public final class WallpaperTheme {
                 || id == R.id.nav_storage_button
                 || id == R.id.nav_logs_button
                 || id == R.id.nav_settings_button) {
-            root.setBackground(makeNavPillDrawable(context, palette));
+            // Bottom rail: the themed pill paints the indicator behind the icon
+            // (child 0), leaving the destination itself transparent for spring presses.
+            if (root instanceof ViewGroup && ((ViewGroup) root).getChildCount() > 0) {
+                ((ViewGroup) root).getChildAt(0).setBackground(makeNavPillDrawable(context, palette));
+            } else {
+                root.setBackground(makeNavPillDrawable(context, palette));
+            }
         } else if (id == R.id.sidebar
                 || id == R.id.settings_tabs_box
                 || id == R.id.instance_list_panel
                 || id == R.id.modpack_versions_list
                 || id == R.id.inst_header
                 || "dark_box".equals(tag)) {
-            float radius = (id == R.id.sidebar) ? 14f : 10f;
+            float radius = (id == R.id.sidebar) ? 28f : 10f;
             setBg(root, makeBoxDrawable(context, palette, radius));
         } else if (id == R.id.skin_item_root
                 || id == R.id.background_item_root
@@ -641,24 +648,13 @@ public final class WallpaperTheme {
                 || id == R.id.vprof_editor_instance_renderer
                 || "theme_dropdown".equals(tag)) {
             setBg(root, makeBoxDrawable(context, palette, 7f));
-        } else if (id == R.id.home_chip_loader
-                || id == R.id.mod_loader_chip
+        } else if (id == R.id.mod_loader_chip
                 || id == R.id.background_item_badge) {
-            if (palette.custom || id != R.id.home_chip_loader) {
-                setBg(root, makeChipDrawable(context, palette, true, 100f));
-                // Clear the one-shot marker so the stock selector is re-applied if the palette is removed later.
-                root.setTag(null);
-                if (root instanceof TextView) {
-                    ((TextView) root).setTextColor(palette.accentLight);
-                }
-            } else {
-                if (!"nemesis_chip_solid".equals(root.getTag())) {
-                    root.setTag("nemesis_chip_solid");
-                    root.setBackgroundResource(R.drawable.bg_chip_solid);
-                }
-                if (root instanceof TextView) {
-                    ((TextView) root).setTextColor(0xFFF5A524);
-                }
+            setBg(root, makeChipDrawable(context, palette, true, 100f));
+            // Clear the one-shot marker so the stock selector is re-applied if the palette is removed later.
+            root.setTag(null);
+            if (root instanceof TextView) {
+                ((TextView) root).setTextColor(palette.accentLight);
             }
         } else if (id == R.id.search_mod_chip_all
                 || id == R.id.search_mod_chip_modrinth
@@ -757,7 +753,8 @@ public final class WallpaperTheme {
      *  every time: the rail buttons used to share one cached StateListDrawable with shared child
      *  drawables, so they all painted with the bounds of whichever button laid out last. */
     private static Drawable makeNavPillDrawable(Context context, Palette palette) {
-        float radius = 8f * context.getResources().getDisplayMetrics().density;
+        // Full-pill indicator for the bottom rail (M3 navigation indicator shape).
+        float radius = 100f * context.getResources().getDisplayMetrics().density;
         GradientDrawable selected = new GradientDrawable();
         selected.setShape(GradientDrawable.RECTANGLE);
         selected.setColor(palette.accent);

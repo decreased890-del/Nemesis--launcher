@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bottom rail label: selected = primary tonal, idle = on-surface-variant. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="@color/m3_primary" />
+    <item android:color="@color/m3_on_surface_variant" />
+</selector>

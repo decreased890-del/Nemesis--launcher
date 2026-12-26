@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nemesis Material 3 foundation tokens.
+  Tonal palette derived from the Nemesis amber seed (#F5A524) with the
+  signature teal link accent from the dashboard reference and the violet
+  booster tertiary. Every screen (shell, dashboard, cards, rails) reads
+  its surfaces/text/actions from these tokens instead of one-off hexes.
+-->
+<resources>
+    <!-- Primary (amber seed, tonal steps) -->
+    <color name="m3_primary">#FFB35C</color>
+    <color name="m3_on_primary">#3D1E00</color>
+    <color name="m3_primary_container">#7A4A00</color>
+    <color name="m3_on_primary_container">#FFDDB3</color>
+    <color name="m3_primary_fixed">#FFDCB8</color>
+
+    <!-- Secondary (dashboard teal) -->
+    <color name="m3_secondary">#7FD1C0</color>
+    <color name="m3_on_secondary">#00382F</color>
+    <color name="m3_secondary_container">#14532D</color>
+    <color name="m3_secondary_container_dark">#1F4D45</color>
+    <color name="m3_on_secondary_container">#BDF0E4</color>
+
+    <!-- Tertiary (Nemesis violet) -->
+    <color name="m3_tertiary">#C4B0FF</color>
+    <color name="m3_on_tertiary">#2E1065</color>
+    <color name="m3_tertiary_container">#4A2E8F</color>
+    <color name="m3_on_tertiary_container">#E9DEFF</color>
+
+    <!-- Launch green: the dashboard primary action, kept exact to the reference. -->
+    <color name="m3_launch_start">#4CCB5A</color>
+    <color name="m3_launch_mid">#35B44A</color>
+    <color name="m3_launch_end">#2A9D3F</color>
+    <color name="m3_on_launch">#FFFFFF</color>
+
+    <!-- Surfaces (dark scheme, layered for depth over artwork) -->
+    <color name="m3_surface_dim">#0A0C10</color>
+    <color name="m3_surface">#12141A</color>
+    <color name="m3_surface_bright">#1E222B</color>
+    <color name="m3_surface_container_lowest">#0D0F14</color>
+    <color name="m3_surface_container_low">#15181F</color>
+    <color name="m3_surface_container">#1C1F27</color>
+    <color name="m3_surface_container_high">#262A33</color>
+    <color name="m3_surface_container_highest">#323741</color>
+    <color name="m3_card_bg">#D6141619</color>
+    <color name="m3_card_bg_soft">#B814181F</color>
+    <color name="m3_rail_bg">#E60D0F16</color>
+    <color name="m3_scrim">#99000000</color>
+
+    <!-- Content -->
+    <color name="m3_on_surface">#EDEFF4</color>
+    <color name="m3_on_surface_variant">#C4C7CF</color>
+    <color name="m3_on_surface_dim">#9AA0AB</color>
+    <color name="m3_outline">#8A8F98</color>
+    <color name="m3_outline_variant">#44474F</color>
+    <color name="m3_inverse_surface">#EDEFF4</color>
+    <color name="m3_inverse_on_surface">#1C1F27</color>
+
+    <color name="m3_error">#FFB4AB</color>
+    <color name="m3_error_container">#5F1410</color>
+    <color name="m3_on_error_container">#FFDAD6</color>
+</resources>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Material 3 text/component styles ("Nemesis.M3.*").
+  The foundation type ramp for the whole launcher: Inter weights mapped to
+  M3 roles (title, body, label, link), referenced by the dashboard and rail.
+-->
+<resources>
+
+    <!-- Implicit parent of every Nemesis.M3.* style below. AAPT resolves dotted
+         style names through their parent chain, so this anchor must exist or
+         linking fails with "resource style/Nemesis.M3 not found". -->
+    <style name="Nemesis.M3" />
+
+    <!-- Card title: M3 title-medium -->
+    <style name="Nemesis.M3.CardTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textColor">@color/m3_on_surface</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Card subtitle / supporting text: M3 body-medium, on-surface-variant -->
+    <style name="Nemesis.M3.CardSubtitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textColor">@color/m3_on_surface_variant</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Teal text link ("MANAGE MODS") : M3 label-large in secondary -->
+    <style name="Nemesis.M3.CardLink">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textColor">@color/m3_secondary</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Eyebrow/meta label: M3 label-small, uppercase feel via letterSpacing -->
+    <style name="Nemesis.M3.MetaLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textColor">@color/m3_on_surface_dim</item>
+        <item name="android:textSize">8.5sp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Meta value -->
+    <style name="Nemesis.M3.MetaValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textColor">@color/m3_on_surface</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Section header inside cards: M3 title-small -->
+    <style name="Nemesis.M3.SectionHeader">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textColor">@color/m3_on_surface</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Bottom rail destination label: M3 label-medium -->
+    <style name="Nemesis.M3.RailLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textColor">@color/m3_nav_label</item>
+        <item name="android:textSize">9sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+</resources>

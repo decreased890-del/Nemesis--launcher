@@ -771,6 +771,10 @@ public final class Tools {
         //TODO handle custom animations
         fragmentActivity.getSupportFragmentManager().beginTransaction()
                 .setReorderingAllowed(true)
+                // Material 3 shared-axis motion, launcher-wide: every screen swap
+                // fades/rises in and settles, and pops reverse the gesture.
+                .setCustomAnimations(R.anim.m3_frag_enter, R.anim.m3_frag_exit,
+                        R.anim.m3_frag_pop_enter, R.anim.m3_frag_pop_exit)
                 .addToBackStack(fragmentClass.getName())
                 .replace(R.id.container_fragment, fragmentClass, bundle, fragmentTag).commit();
     }

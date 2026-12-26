@@ -64,9 +64,12 @@ import git.artdeell.nemesis.fragments.ProfileTypeSelectFragment;
 import git.artdeell.nemesis.fragments.SearchModFragment;
 import git.artdeell.nemesis.fragments.SkinLibraryFragment;
 import git.artdeell.nemesis.fragments.SelectAuthFragment;
+import git.artdeell.nemesis.ui.Motion;
 import git.artdeell.nemesis.ui.SpotlightTutorialOverlay;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.InstanceInstaller;
+import git.artdeell.nemesis.instances.DisplayInstance;
+import git.artdeell.nemesis.instances.InstanceIconProvider;
 import git.artdeell.nemesis.instances.Instances;
 import git.artdeell.nemesis.utils.lifecycle.ContextAwareDoneListener;
 import git.artdeell.nemesis.utils.lifecycle.ContextExecutor;
@@ -88,9 +91,14 @@ import java.io.File;
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
-    /* Geometry of the navigation rail, shared with the insets and the chrome constraints */
-    private static final int LAUNCHER_RAIL_WIDTH_DP = 136;
-    private static final int LAUNCHER_RAIL_MARGIN_DP = 6;
+    /* Geometry of the floating bottom rail, shared with the insets and the chrome constraints */
+    private static final int LAUNCHER_RAIL_MARGIN_DP = 10;
+    private static final int LAUNCHER_RAIL_SIDE_MARGIN_DP = 28;
+    /* Last highlighted bottom-rail destination; spring pop + auto-center run only on change */
+    private int mLastActiveNavId = -1;
+    /* Left version-selection rail (instances stack) */
+    private View mVersionRail;
+    private android.widget.LinearLayout mVersionRailItems;
 
     /* Sidebar destinations, in display order */
     private static final int[] NAV_BUTTON_IDS = {
@@ -335,7 +343,8 @@ public class LauncherActivity extends BaseActivity {
 
     private void playChromeEntrance() {
         float offset = 28f * getResources().getDisplayMetrics().density;
-        android.view.animation.DecelerateInterpolator interp = new android.view.animation.DecelerateInterpolator(1.6f);
+        // M3 emphasized-decelerate arrival for the whole shell chrome.
+        android.view.animation.Interpolator interp = Motion.EMPHASIZED_DECELERATE;
         View[] top = new View[]{
                 mWordmark, mBoostStatusPill, mAccountSpinner, mDarkUiPill
         };
@@ -352,6 +361,12 @@ public class LauncherActivity extends BaseActivity {
             mSidebar.setTranslationY(offset);
             mSidebar.animate().alpha(1f).translationY(0f)
                     .setStartDelay(60L).setDuration(340).setInterpolator(interp).start();
+        }
+        if (mVersionRail != null) {
+            mVersionRail.setAlpha(0f);
+            mVersionRail.setTranslationX(-offset);
+            mVersionRail.animate().alpha(1f).translationX(0f)
+                    .setStartDelay(45L).setDuration(340).setInterpolator(interp).start();
         }
         ViewGroup items = findViewById(R.id.sidebar_items);
         if (items != null) {
@@ -436,6 +451,7 @@ public class LauncherActivity extends BaseActivity {
             updateNavSelection(current);
             updateChrome(current);
         }
+        refreshVersionRail();
     }
 
     @Override
@@ -734,6 +750,98 @@ public class LauncherActivity extends BaseActivity {
             }
         });
         bindNav(R.id.nav_settings_button, mSettingsNavListener);
+        // Spring press physics on every bottom-rail destination (M3 motion foundation).
+        for (int id : NAV_BUTTON_IDS) {
+            View destination = findViewById(id);
+            if (destination != null) Motion.bindPress(destination, 0.92f);
+        }
+        bindVersionRail();
+    }
+
+    /** Bind the left version-selection rail: logo goes home, sparkles opens wallpapers, gear mirrors Settings. */
+    private void bindVersionRail() {
+        View logo = findViewById(R.id.version_rail_logo);
+        if (logo != null) {
+            logo.setOnClickListener(v -> Tools.backToMainMenu(this));
+            Motion.bindPress(logo);
+        }
+        bindNav(R.id.version_rail_backgrounds, v -> {
+            if (getCurrentFragment() instanceof BackgroundsFragment) return;
+            swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
+        });
+        bindNav(R.id.version_rail_settings, mSettingsNavListener);
+        for (int id : new int[]{R.id.version_rail_backgrounds, R.id.version_rail_settings}) {
+            View b = findViewById(id);
+            if (b != null) Motion.bindPress(b);
+        }
+        refreshVersionRail();
+    }
+
+    /** Rebuilds the left rail's instance stack from the stored instances, highlighting the selected one. */
+    private void refreshVersionRail() {
+        if (mVersionRailItems == null) return;
+        NemesisApplication.sExecutorService.execute(() -> {
+            java.util.List<DisplayInstance> instances = new java.util.ArrayList<>();
+            int selected = -1;
+            try {
+                Instances loaded = Instances.loadDisplay();
+                instances.addAll(loaded.list);
+                selected = loaded.selectedIndex;
+            } catch (Exception ignored) {
+            }
+            final java.util.List<DisplayInstance> built = instances;
+            final int selectedIndex = selected;
+            final java.util.List<android.graphics.drawable.Drawable> icons = new java.util.ArrayList<>();
+            for (DisplayInstance instance : built) {
+                icons.add(InstanceIconProvider.fetchIcon(getResources(), instance));
+            }
+            Tools.runOnUiThread(() -> {
+                if (mVersionRailItems == null || isFinishing()) return;
+                mVersionRailItems.removeAllViews();
+                mVersionRailItems.setVisibility(View.VISIBLE);
+                float density = getResources().getDisplayMetrics().density;
+                for (int i = 0; i < built.size(); i++) {
+                    final DisplayInstance instance = built.get(i);
+                    final boolean isSelected = i == selectedIndex;
+                    android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
+                    android.widget.LinearLayout.LayoutParams cellParams =
+                            new android.widget.LinearLayout.LayoutParams(
+                                    (int) (46 * density), (int) (46 * density));
+                    cellParams.topMargin = (int) (4 * density);
+                    cell.setLayoutParams(cellParams);
+                    android.widget.ImageView icon = new android.widget.ImageView(this);
+                    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                    bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                    bg.setCornerRadius(13 * density);
+                    bg.setColor(isSelected ? 0x33F5A524 : 0x14FFFFFF);
+                    bg.setStroke((int) ((isSelected ? 2 : 1) * density),
+                            isSelected ? 0xFFF5A524 : 0x33FFFFFF);
+                    icon.setBackground(bg);
+                    int pad = (int) (5 * density);
+                    icon.setPadding(pad, pad, pad, pad);
+                    icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    if (icons.get(i) != null) icon.setImageDrawable(icons.get(i));
+                    icon.setContentDescription(instance != null ? instance.name : null);
+                    icon.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                    cell.addView(icon);
+                    cell.setOnClickListener(v -> selectVersionRailInstance(instance, icon));
+                    Motion.bindPress(cell, 0.9f);
+                    mVersionRailItems.addView(cell);
+                }
+            });
+        });
+    }
+
+    private void selectVersionRailInstance(DisplayInstance instance, View icon) {
+        Instances.setSelectedInstance(instance);
+        Motion.springPop(icon);
+        refreshVersionRail();
+        Fragment current = getCurrentFragment();
+        if (current instanceof MainMenuFragment) {
+            ((MainMenuFragment) current).rebindToSelected();
+        }
     }
 
     private void openSettingsTab(int tabIndex) {
@@ -791,6 +899,7 @@ public class LauncherActivity extends BaseActivity {
         mAccountSpinner.setVisibility(homeVisibility);
         if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
+        if (mVersionRail != null) mVersionRail.setVisibility(rail ? View.VISIBLE : View.GONE);
         View navInstances = findViewById(R.id.nav_instances_button);
         if (navInstances != null) {
             navInstances.setVisibility(RustClientManager.isRustMode(this) ? View.GONE : View.VISIBLE);
@@ -817,13 +926,26 @@ public class LauncherActivity extends BaseActivity {
         ConstraintLayout root = findViewById(R.id.nemesis_root);
         ConstraintSet constraints = new ConstraintSet();
         constraints.clone(root);
+        // The rail floats bottom-center: the content area ends above it (full-bleed
+        // horizontally), expanding to the parent bottom when the rail is hidden.
         constraints.clear(R.id.container_fragment, ConstraintSet.END);
-        if(rail) {
-            constraints.connect(R.id.container_fragment, ConstraintSet.END,
-                    R.id.sidebar, ConstraintSet.START, dp(8));
+        constraints.connect(R.id.container_fragment, ConstraintSet.END,
+                ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
+        constraints.clear(R.id.container_fragment, ConstraintSet.START);
+        if(rail && mVersionRail != null) {
+            constraints.connect(R.id.container_fragment, ConstraintSet.START,
+                    R.id.version_rail, ConstraintSet.END, dp(8));
         } else {
-            constraints.connect(R.id.container_fragment, ConstraintSet.END,
-                    ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
+            constraints.connect(R.id.container_fragment, ConstraintSet.START,
+                    ConstraintSet.PARENT_ID, ConstraintSet.START, 0);
+        }
+        constraints.clear(R.id.container_fragment, ConstraintSet.BOTTOM);
+        if(rail) {
+            constraints.connect(R.id.container_fragment, ConstraintSet.BOTTOM,
+                    R.id.sidebar, ConstraintSet.TOP, dp(6));
+        } else {
+            constraints.connect(R.id.container_fragment, ConstraintSet.BOTTOM,
+                    ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, 0);
         }
         constraints.applyTo(root);
         applyWallpaperTheme(fragment);
@@ -1043,6 +1165,23 @@ public class LauncherActivity extends BaseActivity {
             View v = findViewById(id);
             if (v != null) v.setSelected(id == activeId);
         }
+        // Material 3 indicator motion: the newly active destination's pill springs
+        // in and the rail glides so the destination sits centered (only on change,
+        // so resuming a screen does not replay the pop).
+        if (activeId != mLastActiveNavId) {
+            mLastActiveNavId = activeId;
+            View active = findViewById(activeId);
+            if (active != null) {
+                View indicator = active instanceof ViewGroup
+                        && ((ViewGroup) active).getChildCount() > 0
+                        ? ((ViewGroup) active).getChildAt(0) : active;
+                Motion.springPop(indicator);
+                if (mSidebar instanceof android.widget.HorizontalScrollView) {
+                    Motion.centerInHorizontalScroll(
+                            (android.widget.HorizontalScrollView) mSidebar, active);
+                }
+            }
+        }
     }
 
     /** Push the rail and the top bar out of the display cutout, leaving the artwork full bleed. */
@@ -1052,10 +1191,19 @@ public class LauncherActivity extends BaseActivity {
         View rail = findViewById(R.id.sidebar);
         if (rail != null) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rail.getLayoutParams();
-            params.setMarginEnd(dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.right);
-            params.topMargin = dp(8) + cutout.top;
-            params.bottomMargin = dp(8) + cutout.bottom;
+            params.setMarginStart(dp(LAUNCHER_RAIL_SIDE_MARGIN_DP) + cutout.left);
+            params.setMarginEnd(dp(LAUNCHER_RAIL_SIDE_MARGIN_DP) + cutout.right);
+            params.topMargin = 0;
+            params.bottomMargin = dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.bottom;
             rail.setLayoutParams(params);
+        }
+        View versionRail = findViewById(R.id.version_rail);
+        if (versionRail != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) versionRail.getLayoutParams();
+            params.setMarginStart(dp(8) + cutout.left);
+            params.topMargin = dp(8) + cutout.top;
+            params.bottomMargin = dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.bottom;
+            versionRail.setLayoutParams(params);
         }
         View wordmark = findViewById(R.id.nav_wordmark);
         if (wordmark != null) {
@@ -1082,18 +1230,22 @@ public class LauncherActivity extends BaseActivity {
             mAccountChipTap.setOnClickListener(v -> mAccountSpinner.showAccountMenu());
         }
         mSidebar = findViewById(R.id.sidebar);
+        mVersionRail = findViewById(R.id.version_rail);
+        mVersionRailItems = findViewById(R.id.version_rail_items);
         mWordmark = findViewById(R.id.nav_wordmark);
         mBoostStatusPill = findViewById(R.id.boost_status_pill);
         mBoostStatusLabel = findViewById(R.id.boost_status_label);
         if (mBoostStatusPill != null) {
             updateBoostStatusPill();
             mBoostStatusPill.setOnClickListener(v -> openSettingsTab(LauncherPreferenceFragment.TAB_GAME_BOOSTER));
+            Motion.bindPress(mBoostStatusPill);
         }
 
         mDarkUiPill = findViewById(R.id.dark_ui_pill);
         mDarkUiSwitch = findViewById(R.id.switch_dark_ui);
         if (mDarkUiPill != null && mDarkUiSwitch != null) {
             updateDarkUiToggle();
+            Motion.bindPress(mDarkUiPill);
             mDarkUiPill.setOnClickListener(v -> mDarkUiSwitch.toggle());
             mDarkUiSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (!mUpdatingDarkSwitch) {
@@ -1169,6 +1321,7 @@ public class LauncherActivity extends BaseActivity {
         if (navInstances != null) {
             navInstances.setVisibility(rustMode ? View.GONE : View.VISIBLE);
         }
+        refreshVersionRail();
         applyWallpaperTheme(getCurrentFragment());
     }
 }

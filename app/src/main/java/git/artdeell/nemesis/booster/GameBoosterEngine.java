@@ -400,6 +400,11 @@ public final class GameBoosterEngine {
         return prefs(context).getLong("playtime_ms_" + key, 0L);
     }
 
+    /** Epoch millis of the last recorded session for {@code key}, or 0 when never played. */
+    public static long getLastPlayedMs(@NonNull Context context, @NonNull String key) {
+        return prefs(context).getLong("playtime_last_" + key, 0L);
+    }
+
     public static int getSessionCount(@NonNull Context context, @NonNull String key) {
         return prefs(context).getInt("playtime_sessions_" + key, 0);
     }

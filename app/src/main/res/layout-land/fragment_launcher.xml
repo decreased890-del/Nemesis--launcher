@@ -1,192 +1,681 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home dashboard: the selected instance, its facts, the play button, version switcher & instance settings button. -->
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Home dashboard (Material 3 foundation): instance title + meta facts row,
+  green LAUNCH split-button and the Mods / Resource Packs / Shader Pack /
+  Saves / Screenshots cards. The card grid stretches to fill the space above
+  the bottom-center rail, so nothing is ever hidden behind it.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <com.kdt.mcgui.mcVersionSpinner
-        android:id="@+id/mc_version_spinner"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
     <LinearLayout
-        android:id="@+id/home_hero"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="20dp"
+        android:id="@+id/dash_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="12dp">
 
-        <TextView
-            android:id="@+id/hero_instance_name"
-            style="@style/Nemesis.HeroTitle"
-            android:clickable="true"
-            android:focusable="true"
-            android:letterSpacing="0.02"
-            android:textAllCaps="true"
-            android:textSize="28sp"
-            tools:text="SURVIVAL WORLD" />
+        <com.kdt.mcgui.mcVersionSpinner
+            android:id="@+id/mc_version_spinner"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/hero_instance_meta"
-            style="@style/Nemesis.HeroSubtitle"
-            android:layout_marginTop="2dp"
-            android:textSize="11sp"
-            tools:text="Version 1.21.5 · Fabric" />
-
+        <!-- Header: title/meta facts (left) + versions & launch (right) -->
         <LinearLayout
-            android:id="@+id/home_chips"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:gravity="top"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/home_chip_loader"
-                style="@style/Nemesis.HeroTag"
-                android:layout_height="19dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginEnd="6dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textSize="9sp"
-                tools:text="Fabric" />
-
-            <TextView
-                android:id="@+id/home_chip_mods"
-                style="@style/Nemesis.HeroTag"
-                android:layout_height="19dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginEnd="6dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textSize="9sp"
-                android:visibility="gone"
-                tools:text="Mods 12" />
-
-            <TextView
-                android:id="@+id/home_chip_worlds"
-                style="@style/Nemesis.HeroTag"
-                android:layout_height="19dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginEnd="6dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textSize="9sp"
-                android:visibility="gone"
-                tools:text="Worlds 3" />
-
-            <TextView
-                android:id="@+id/home_chip_packs"
-                style="@style/Nemesis.HeroTag"
-                android:layout_height="19dp"
-                android:layout_gravity="center_vertical"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textSize="9sp"
-                android:visibility="gone"
-                tools:text="Packs 2" />
-
             <LinearLayout
-                android:id="@+id/launch_with_rust_pill"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginStart="2dp"
-                android:background="@drawable/bg_account_chip"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="9dp"
-                android:paddingEnd="6dp">
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/launch_with_rust_label"
+                    android:id="@+id/home_build_tag"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="5dp"
+                    android:alpha="0.45"
+                    android:fontFamily="@font/inter_semibold"
+                    android:textColor="@color/m3_on_surface_variant"
+                    android:textSize="9sp"
+                    tools:text="b2279e9" />
+
+                <TextView
+                    android:id="@+id/hero_instance_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:clickable="true"
+                    android:ellipsize="end"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_bold"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/m3_on_surface"
+                    android:textSize="21sp"
+                    tools:text="Minecraft Legendary Edition 1.20.1-2.3" />
+
+                <TextView
+                    android:id="@+id/hero_instance_meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
                     android:fontFamily="@font/inter_semibold"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="@string/launch_with_rust"
-                    android:textColor="@color/ui_text"
-                    android:textSize="10sp" />
+                    android:textColor="@color/m3_on_surface_variant"
+                    android:textSize="11sp"
+                    tools:text="Version 1.20.1-forge-47.3.22" />
 
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switch_launch_with_rust"
-                    style="@style/Nemesis.Ui.Toggle"
+                <!-- Meta facts row: Minecraft / Loader / Playtime / Last Played -->
+                <LinearLayout
+                    android:id="@+id/dash_meta_row"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp" />
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="18dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:src="@drawable/ic_ui_cube"
+                            android:tint="@color/m3_on_surface_variant" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:orientation="vertical">
+                            <TextView
+                                android:id="@+id/dash_meta_mc_label"
+                                style="@style/Nemesis.M3.MetaLabel"
+                                android:text="@string/dash_meta_minecraft" />
+                            <TextView
+                                android:id="@+id/dash_meta_mc_value"
+                                style="@style/Nemesis.M3.MetaValue"
+                                tools:text="1.20.1" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="18dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:src="@drawable/ic_ui_anvil"
+                            android:tint="@color/m3_on_surface_variant" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:orientation="vertical">
+                            <TextView
+                                android:id="@+id/dash_meta_loader_label"
+                                style="@style/Nemesis.M3.MetaLabel"
+                                android:text="@string/dash_meta_loader" />
+                            <TextView
+                                android:id="@+id/dash_meta_loader_value"
+                                style="@style/Nemesis.M3.MetaValue"
+                                tools:text="Forge 47.3.22" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="18dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:src="@drawable/ic_ui_reset"
+                            android:tint="@color/m3_on_surface_variant" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:orientation="vertical">
+                            <TextView
+                                android:id="@+id/dash_meta_playtime_label"
+                                style="@style/Nemesis.M3.MetaLabel"
+                                android:text="@string/dash_meta_playtime" />
+                            <TextView
+                                android:id="@+id/dash_meta_playtime_value"
+                                style="@style/Nemesis.M3.MetaValue"
+                                tools:text="5.67 minutes" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:src="@drawable/ic_ui_calendar"
+                            android:tint="@color/m3_on_surface_variant" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:orientation="vertical">
+                            <TextView
+                                android:id="@+id/dash_meta_last_label"
+                                style="@style/Nemesis.M3.MetaLabel"
+                                android:text="@string/dash_meta_last_played" />
+                            <TextView
+                                android:id="@+id/dash_meta_last_value"
+                                style="@style/Nemesis.M3.MetaValue"
+                                tools:text="2025/2/16" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/dash_versions_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_pill_outline"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="12dp">
+                        <ImageView
+                            android:layout_width="14dp"
+                            android:layout_height="14dp"
+                            android:src="@drawable/ic_ui_grid"
+                            android:tint="@color/m3_on_surface_variant" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="7dp"
+                            android:orientation="vertical">
+                            <TextView
+                                style="@style/Nemesis.M3.MetaLabel"
+                                android:text="@string/dash_versions_label" />
+                            <TextView
+                                android:id="@+id/home_instance_button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:fontFamily="@font/inter_bold"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:textColor="@color/m3_on_surface"
+                                android:textSize="11sp"
+                                tools:text="1.20.1-forge-47.3.22" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/home_instance_settings_button"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_outline"
+                        android:contentDescription="@string/home_instance_settings_desc"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_nav_settings"
+                        android:tint="@color/m3_on_surface" />
+                </LinearLayout>
+
+                <!-- Green LAUNCH split-button (play + instance dropdown) -->
+                <LinearLayout
+                    android:id="@+id/dash_launch_row"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/m3_launch_height"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_m3_launch_ripple"
+                    android:elevation="@dimen/m3_elevation_level2"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/play_button"
+                        android:layout_width="152dp"
+                        android:layout_height="match_parent"
+                        android:clickable="true"
+                        android:drawablePadding="7dp"
+                        android:drawableStart="@drawable/ic_ui_play_white"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_bold"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.08"
+                        android:text="@string/dash_launch"
+                        android:textColor="@color/m3_on_launch"
+                        android:textSize="14sp" />
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:background="#33FFFFFF" />
+
+                    <TextView
+                        android:id="@+id/launch_dropdown"
+                        android:layout_width="38dp"
+                        android:layout_height="match_parent"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:drawableStart="@drawable/ic_ui_chevron_down"
+                        tools:ignore="TextViewErrors" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/launch_with_rust_pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_account_chip"
+                    android:clickable="true"
+                    android:elevation="3dp"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="6dp">
+
+                    <TextView
+                        android:id="@+id/launch_with_rust_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="5dp"
+                        android:fontFamily="@font/inter_semibold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/launch_with_rust"
+                        android:textColor="@color/ui_text"
+                        android:textSize="10sp" />
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switch_launch_with_rust"
+                        style="@style/Nemesis.Ui.Toggle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Cards row: Mods+Saves | Packs+Shader | Screenshots -->
         <LinearLayout
-            android:id="@+id/home_action_row"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="176dp"
             android:layout_marginTop="14dp"
-            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/play_button"
-                android:layout_width="156dp"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_play_button"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="@font/inter_bold"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.08"
-                android:text="@string/main_play"
-                android:textAllCaps="true"
-                android:textColor="@color/on_amber"
-                android:textSize="13.5sp" />
+            <!-- Left column -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1.25"
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/home_instance_button"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_pill_outline"
-                android:clickable="true"
-                android:drawableEnd="@drawable/ic_ui_chevron_down"
-                android:drawablePadding="6dp"
-                android:focusable="true"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:paddingStart="12dp"
-                android:paddingEnd="10dp"
-                android:text="@string/home_version_button"
-                android:textColor="@color/ui_text"
-                android:textSize="10sp" />
+                <LinearLayout
+                    android:id="@+id/dash_card_mods"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_m3_card_ripple"
+                    android:clickable="true"
+                    android:elevation="@dimen/m3_elevation_level1"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
-            <ImageButton
-                android:id="@+id/home_instance_settings_button"
-                android:layout_width="32dp"
-                android:layout_height="30dp"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_pill_outline"
-                android:contentDescription="@string/home_instance_settings_desc"
-                android:padding="7dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_nav_settings"
-                android:tint="@color/ui_text" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <FrameLayout
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:background="@drawable/bg_glass_row">
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_ui_mods"
+                                android:tint="@color/m3_on_surface" />
+                        </FrameLayout>
+                        <TextView
+                            style="@style/Nemesis.M3.CardTitle"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/dash_card_mods" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/dash_mods_subtitle"
+                        style="@style/Nemesis.M3.CardSubtitle"
+                        android:layout_marginTop="7dp"
+                        tools:text="231 Mods enabled" />
+
+                    <LinearLayout
+                        android:id="@+id/dash_mods_avatars"
+                        android:layout_width="wrap_content"
+                        android:layout_height="26dp"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/dash_manage_mods"
+                        style="@style/Nemesis.M3.CardLink"
+                        android:text="@string/dash_manage_mods" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/dash_card_saves"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_m3_card_ripple"
+                    android:clickable="true"
+                    android:elevation="@dimen/m3_elevation_level1"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <FrameLayout
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:background="@drawable/bg_glass_row">
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_nav_worlds"
+                                android:tint="@color/m3_on_surface" />
+                        </FrameLayout>
+                        <TextView
+                            style="@style/Nemesis.M3.CardTitle"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/dash_card_saves" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/dash_saves_subtitle"
+                        style="@style/Nemesis.M3.CardSubtitle"
+                        android:layout_marginTop="7dp"
+                        tools:text="You have 0 worlds" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/dash_manage_saves"
+                        style="@style/Nemesis.M3.CardLink"
+                        android:text="@string/dash_manage_saves" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Middle column -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1.1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/dash_card_packs"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_m3_card_ripple"
+                    android:clickable="true"
+                    android:elevation="@dimen/m3_elevation_level1"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <FrameLayout
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:background="@drawable/bg_glass_row">
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_ui_cube"
+                                android:tint="@color/m3_on_surface" />
+                        </FrameLayout>
+                        <TextView
+                            style="@style/Nemesis.M3.CardTitle"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/dash_card_packs" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/dash_packs_subtitle"
+                        style="@style/Nemesis.M3.CardSubtitle"
+                        android:layout_marginTop="7dp"
+                        tools:text="25 resource packs enabled" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/dash_manage_packs"
+                        style="@style/Nemesis.M3.CardLink"
+                        android:text="@string/dash_manage_packs" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/dash_card_shaders"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_m3_card_ripple"
+                    android:clickable="true"
+                    android:elevation="@dimen/m3_elevation_level1"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <FrameLayout
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:background="@drawable/bg_glass_row">
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_ui_sun"
+                                android:tint="@color/m3_on_surface" />
+                        </FrameLayout>
+                        <TextView
+                            style="@style/Nemesis.M3.CardTitle"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/dash_card_shader" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/dash_shader_subtitle"
+                        style="@style/Nemesis.M3.CardSubtitle"
+                        android:layout_marginTop="7dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        tools:text="Using BSL_v8.4.02d LegendaryEdition" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/dash_manage_shaders"
+                        style="@style/Nemesis.M3.CardLink"
+                        android:text="@string/dash_manage_shaders" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Right column: screenshots -->
+            <LinearLayout
+                android:id="@+id/dash_card_shots"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_m3_card_ripple"
+                android:clickable="true"
+                android:elevation="@dimen/m3_elevation_level1"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <FrameLayout
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:background="@drawable/bg_glass_row">
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_ui_grid"
+                            android:tint="@color/m3_on_surface" />
+                    </FrameLayout>
+                    <TextView
+                        style="@style/Nemesis.M3.CardTitle"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/dash_card_screenshots" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/dash_shot_latest"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/dash_shots_empty"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+                    <ImageView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:alpha="0.45"
+                        android:src="@drawable/ic_ui_grid"
+                        android:tint="@color/m3_on_surface_variant" />
+                    <TextView
+                        android:id="@+id/dash_shots_empty_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="@font/inter_semibold"
+                        android:gravity="center"
+                        android:text="@string/dash_no_screenshots"
+                        android:textColor="@color/m3_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/dash_shots_subtitle"
+                        style="@style/Nemesis.M3.CardSubtitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:textSize="10.5sp" />
+                    <ImageButton
+                        android:id="@+id/dash_shots_refresh"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:background="@drawable/bg_pill_outline"
+                        android:contentDescription="@string/dash_shots_refresh_desc"
+                        android:padding="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_ui_reset"
+                        android:tint="@color/m3_on_surface" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
+</LinearLayout>

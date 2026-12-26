@@ -1164,16 +1164,59 @@
     <string name="nav_label_discover">Discover</string>
     <string name="nav_label_instances">Instances</string>
     <string name="nav_label_worlds">Worlds</string>
-    <string name="nav_label_booster">Game Booster</string>
+    <string name="nav_label_booster">Booster</string>
     <string name="nav_label_skins">Skins</string>
     <string name="nav_label_inventory">Inventory</string>
     <string name="nav_label_controls">Controls</string>
     <string name="nav_label_wallpapers">Wallpapers</string>
-    <string name="nav_label_rust_core">Rust Core</string>
+    <string name="nav_label_rust_core">Rust</string>
     <string name="nav_label_storage">Storage</string>
     <string name="nav_label_logs">Logs</string>
     <string name="nav_label_settings">Settings</string>
     <string name="home_instance_settings_desc">Instance settings and mods</string>
+
+    <!-- Dashboard cards, launch split-button & version strip (reference layout) -->
+    <string name="dash_launch">LAUNCH</string>
+    <string name="dash_versions_label">Versions</string>
+    <string name="dash_meta_minecraft">Minecraft</string>
+    <string name="dash_meta_loader">Loader</string>
+    <string name="dash_meta_playtime">Playtime</string>
+    <string name="dash_meta_last_played">Last Played</string>
+    <string name="dash_meta_engine">Engine</string>
+    <string name="dash_meta_runtime">Runtime</string>
+    <string name="dash_rust_engine_value">Nemesis Rust</string>
+    <string name="dash_rust_runtime_value">Built-in</string>
+    <string name="dash_never">Never</string>
+    <string name="dash_card_mods">Mods</string>
+    <string name="dash_card_packs">Resource Packs</string>
+    <string name="dash_card_shader">Shader Pack</string>
+    <string name="dash_card_saves">Saves</string>
+    <string name="dash_card_screenshots">Screenshots</string>
+    <string name="dash_mods_enabled">%1$d Mods enabled</string>
+    <string name="dash_mods_none">No mods installed</string>
+    <string name="dash_manage_mods">MANAGE MODS</string>
+    <string name="dash_packs_enabled">%1$d resource packs enabled</string>
+    <string name="dash_packs_none">No resource packs enabled</string>
+    <string name="dash_manage_packs">MANAGE RESOURCE PACKS</string>
+    <string name="dash_shader_using">Using %1$s</string>
+    <string name="dash_shader_none">No shader pack selected</string>
+    <string name="dash_manage_shaders">MANAGE SHADER PACKS</string>
+    <string name="dash_worlds_count">You have %1$d worlds</string>
+    <string name="dash_world_one">You have 1 world</string>
+    <string name="dash_manage_saves">MANAGE SAVES</string>
+    <string name="dash_no_screenshots">You don\'t have any screenshots</string>
+    <string name="dash_screenshots_count">%1$d screenshots</string>
+    <string name="dash_shots_refresh_desc">Refresh screenshots</string>
+    <string name="dash_current_version">Current Version</string>
+    <string name="dash_filter_current">Only Show Current Minecraft Version</string>
+    <string name="dash_curseforge" translatable="false">Curseforge</string>
+    <string name="dash_repair">REPAIR</string>
+    <string name="dash_create_game">CREATE GAME</string>
+    <string name="dash_beta">Beta</string>
+    <string name="dash_backup_hint">Patch note: backup your save before updating.</string>
+    <string name="dash_repair_opened">Repair opened instance settings — reinstall the loader there if files are damaged.</string>
+    <string name="dash_rust_card_sub">Managed in the Rust Library</string>
+    <string name="dash_version_row_meta">Minecraft %1$s · %2$s</string>
 
     <!-- Onboarding & Spotlight Tutorial -->
     <string name="onboarding_title_prefix">"Welcome to "</string>
